@@ -1,0 +1,8 @@
+/* The app's accent colour; nothing else of the palette (docs/design.md). */
+@define-color accent_bg_color #9141ac;
+@define-color accent_fg_color #ffffff;
+
+:root {
+  --accent-bg-color: #9141ac;
+  --accent-fg-color: #ffffff;
+}

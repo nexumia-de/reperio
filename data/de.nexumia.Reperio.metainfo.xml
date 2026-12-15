@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>de.nexumia.Reperio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Find My Device</name>
+  <summary>Find, ring and lock a lost phone</summary>
+  <description>
+    <p>
+      Find My Device makes a Phosh phone findable when it is lost. It
+      speaks the protocol of the FMD project, so an FMD Server and its web
+      interface are all you need to locate and ring the phone.
+    </p>
+  </description>
+  <developer id="de.nexumia">
+    <name>suitably</name>
+  </developer>
+  <url type="homepage">https://github.com/nexumia-de/reperio</url>
+  <url type="bugtracker">https://github.com/nexumia-de/reperio/issues</url>
+  <url type="donation">https://liberapay.com/suitably</url>
+  <launchable type="desktop-id">de.nexumia.Reperio.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-15">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

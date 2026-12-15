@@ -26,6 +26,7 @@ history: [log.md](log.md).
 # Reperio on Phosh
 
 * [Linux mapping](linux-mapping.md) - Each FMD feature and the Linux/Phosh mechanism that could provide it; what is verified and what is not.
+* [Design](design.md) - Reperio's accent colour and the window of the skeleton.
 * [Architecture](architecture.md) - Proposed processes and modules: background service, protocol core, GTK window.
 * [Network hosts](network-hosts.md) - Hosts the app and the development environment need.
 * [Dependencies](dependencies.md) - Third-party components; none added yet, candidates listed.

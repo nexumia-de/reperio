@@ -1,0 +1,56 @@
+"""The Adw.Application: shows the window on activation and, with
+--service, stays alive without a window (Gio.Application.hold)."""
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from phosh_toolkit import feedback, release_notes  # noqa: E402
+
+from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
+from reperio.ui.style import load_css  # noqa: E402
+from reperio.ui.window import Window  # noqa: E402
+
+SUPPORT_URL = "https://liberapay.com/suitably"
+
+
+class Application(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID,
+                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.add_main_option("service", 0, GLib.OptionFlags.NONE,
+                             GLib.OptionArg.NONE,
+                             "Run without a window until stopped", None)
+        self._held = False
+
+    def do_handle_local_options(self, options):
+        if options.contains("service") and not self._held:
+            self.hold()
+            self._held = True
+        return -1
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        load_css()
+        feedback.install(self, repo=REPO, app_name=APP_NAME, version=VERSION)
+        about = Gio.SimpleAction.new("about", None)
+        about.connect("activate", self._show_about)
+        self.add_action(about)
+
+    def do_activate(self):
+        (self.props.active_window or Window(self)).present()
+
+    def _show_about(self, *_):
+        dialog = Adw.AboutDialog(
+            application_name=APP_NAME,
+            application_icon=APP_ID,
+            developer_name="suitably",
+            version=VERSION,
+            website=f"https://github.com/{REPO}",
+            issue_url=feedback.issue_url(REPO, VERSION),
+            license_type=Gtk.License.GPL_3_0,
+        )
+        dialog.add_link("Support Development", SUPPORT_URL)
+        release_notes.add_to(dialog, APP_ID, source=None)
+        dialog.present(self.props.active_window)
