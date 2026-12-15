@@ -33,6 +33,12 @@ unifiedpush.org
 ntfy.sh
 ```
 
+The Flatpak build of `cryptography` ([build from source](dependencies.md#built-from-source))
+downloads the sdists from `files.pythonhosted.org` and the Rust crates
+from `static.crates.io`; GitHub-hosted CI runners reach both. The cloud
+agent reached `static.crates.io` and `raw.githubusercontent.com` (for the
+generator) on 2026-12-15; `dl.flathub.org` is blocked there.
+
 To make the [crypto test vectors](crypto-test-vectors.md) again
 (reachable from the cloud agent on 2026-12-15 without a change):
 

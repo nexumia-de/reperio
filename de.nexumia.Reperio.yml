@@ -2,6 +2,8 @@ id: de.nexumia.Reperio
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
 command: reperio
 finish-args:
   - --share=ipc
@@ -15,6 +17,9 @@ cleanup:
   - /share/gir-1.0
   - '*.a'
   - '*.la'
+  # maturin only builds cryptography (module python3-maturin).
+  - /bin/maturin
+  - /lib/python3*/site-packages/maturin
 modules:
   - name: phosh-toolkit
     buildsystem: simple
@@ -59,33 +64,69 @@ modules:
         x-checker-data:
           type: pypi
           name: cffi
-  # Binary wheel, one source per architecture: building it needs a Rust
-  # toolchain and its crates (issue #23). abi3, so any Python from 3.11.
+  # Build backend of cryptography (its pyproject requires maturin >=1.14.1,
+  # <2), built from the sdist with the vendored crates in
+  # flatpak/maturin-cargo-sources.json. The binary and the PEP 517 shim are
+  # only needed while cryptography builds; the top-level cleanup removes them.
+  - name: python3-maturin
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/python3-maturin/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo build --release --offline --no-default-features
+      - install -Dm755 target/release/maturin ${FLATPAK_DEST}/bin/maturin
+      - |
+        site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app"}))')"
+        mkdir -p "$site"
+        cp -r maturin "$site/"
+      - install -Dm644 license-mit license-apache -t ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-maturin
+    sources:
+      - type: archive
+        url: https://files.pythonhosted.org/packages/bd/71/eb078174335ff30bde1be2ad54fb6256db4b160eb3efa81163fa30f8c814/maturin-1.16.0.tar.gz
+        sha256: 13e69ca12542999d8c5467131de72a49bb76e4c284b9a45c5783df7c0fcb3a8a
+        x-checker-data:
+          type: pypi
+          name: maturin
+      - flatpak/maturin-cargo-sources.json
+  # Built from the sdist against the runtime's OpenSSL (3.2 or newer, for
+  # Argon2id) with the vendored crates in
+  # flatpak/cryptography-cargo-sources.json (issue #23).
   - name: python3-cryptography
     buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/python3-cryptography/cargo
+        CARGO_NET_OFFLINE: 'true'
     build-commands:
-      - pip3 install --no-index --no-deps --prefix=${FLATPAK_DEST} cryptography-*.whl
+      - |
+        site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app"}))')"
+        PYTHONPATH="$site" pip3 install --no-index --no-deps --no-build-isolation --prefix=${FLATPAK_DEST} .
+        # Fails the build if the runtime's OpenSSL has no Argon2id.
+        PYTHONPATH="$site" python3 -c 'from cryptography.hazmat.primitives.kdf.argon2 import Argon2id; Argon2id(salt=bytes(16), length=32, iterations=1, lanes=1, memory_cost=8).derive(b"x")'
       - install -d ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}
       - cp -r ${FLATPAK_DEST}/lib/python3*/site-packages/cryptography-*.dist-info/licenses ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-cryptography
+      # The crates are linked into the _rust extension: ship their licence texts.
+      - |
+        for d in cargo/vendor/*/; do
+          n="$(basename "$d")"
+          for f in "$d"[Ll][Ii][Cc][Ee][Nn][SsCc][Ee]* "$d"[Cc][Oo][Pp][Yy][Ii][Nn][Gg]* "$d"[Uu][Nn][Ll][Ii][Cc][Ee][Nn][Ss][Ee]*; do
+            if [ -f "$f" ]; then
+              install -Dm644 "$f" "${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-cryptography/crates/$n/$(basename "$f")"
+            fi
+          done
+        done
     sources:
-      - type: file
-        only-arches: [x86_64]
-        url: https://files.pythonhosted.org/packages/80/8f/a699c0a3342b6768ea37952b741634fc60bf541ded9da81ab92daba1f41a/cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl
-        sha256: da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4
+      - type: archive
+        url: https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz
+        sha256: 1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483
         x-checker-data:
-          type: json
-          url: https://pypi.org/pypi/cryptography/json
-          version-query: .info.version
-          url-query: '[.urls[] | select(.packagetype == "bdist_wheel" and (.filename | test("-cp311-abi3-manylinux_2_28_x86_64\\.whl$")))] | first | .url'
-      - type: file
-        only-arches: [aarch64]
-        url: https://files.pythonhosted.org/packages/31/5f/e52f9ec2a834bf8ce6e33e186bed4fcfce784a62d2cdca8d6e7c297d71c9/cryptography-51.0.1-cp311-abi3-manylinux_2_28_aarch64.whl
-        sha256: ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95
-        x-checker-data:
-          type: json
-          url: https://pypi.org/pypi/cryptography/json
-          version-query: .info.version
-          url-query: '[.urls[] | select(.packagetype == "bdist_wheel" and (.filename | test("-cp311-abi3-manylinux_2_28_aarch64\\.whl$")))] | first | .url'
+          type: pypi
+          name: cryptography
+      - flatpak/cryptography-cargo-sources.json
   - name: reperio
     buildsystem: simple
     build-commands:
