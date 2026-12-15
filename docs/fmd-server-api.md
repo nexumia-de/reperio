@@ -168,8 +168,18 @@ in `unixMillis` order: check, decrypt, run, `DELETE
 → `POST /data/command` → poll `GET /data/location` until an item
 newer than the command appears.
 
-When exactly FMD Android deletes a command it ran was not traced; the
-skip cases delete it at once ([protocol](fmd-server-protocol.md#replay-protection-for-commands)).
+FMD Android deletes only the commands it skips; one it ran is deleted
+as "old" at the next download. Reperio deletes it right after the run
+([protocol](fmd-server-protocol.md#replay-protection-for-commands)).
+Reperio's loop does not read `/messages` yet.
+
+`DELETE /data/{type}/{id}` answers 404 when no item has that id and 500
+when the id is not hex (`deleteSingleDatum2`[^apiv2],
+`DeleteSingleDatumV2`[^userrepo]); `POST /data/{type}` refuses a
+non-hex id the same way, so every stored id is hex, of any length. The
+server accepts a second item with an id it already has (seen with
+0.17.1 in `tests/test_loop_server.py`). Both upstream clients write the
+id in lower case.
 
 # API v1
 
