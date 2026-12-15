@@ -33,6 +33,21 @@ unifiedpush.org
 ntfy.sh
 ```
 
+To make the [crypto test vectors](crypto-test-vectors.md) again
+(reachable from the cloud agent on 2026-12-15 without a change):
+
+```
+gitlab.com
+github.com
+release-assets.githubusercontent.com
+repo1.maven.org
+registry.npmjs.org
+```
+
+`gitlab.com` for the FMD sources, the two GitHub hosts for the Kotlin
+compiler, `repo1.maven.org` for Bouncy Castle, `registry.npmjs.org`
+for `@noble/hashes`. Running the tests needs none of them.
+
 `fmd-foss.org` is the user documentation (its source was read from
 GitLab instead). The two server hosts answer which API the hosted
 instances serve (read-only version call only; never test against them). `unifiedpush.org` holds the Linux D-Bus

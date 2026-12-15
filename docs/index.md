@@ -29,7 +29,8 @@ history: [log.md](log.md).
 * [Design](design.md) - Reperio's accent colour and the window of the skeleton.
 * [Architecture](architecture.md) - Proposed processes and modules: background service, protocol core, GTK window.
 * [Network hosts](network-hosts.md) - Hosts the app and the development environment need.
-* [Dependencies](dependencies.md) - Third-party components; none added yet, candidates listed.
+* [Dependencies](dependencies.md) - Third-party components with version and licence.
+* [Crypto test vectors](crypto-test-vectors.md) - Where the protocol v2 vectors come from, what they prove, how to make them again.
 
 # Decisions
 

@@ -28,10 +28,10 @@ jobs:
             install -y -q --no-install-recommends python3-venv python3-gi \
             gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-secret-1 \
             glib-networking xvfb xauth dbus
-      - name: Install pytest (pinned in requirements-dev.txt)
+      - name: Install pytest and the runtime dependencies (pinned in requirements*.txt)
         run: |
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --no-input -r requirements-dev.txt
+          "$RUNNER_TEMP/venv/bin/pip" install --no-input -r requirements.txt -r requirements-dev.txt
       - name: Pull the FMD Server image (pinned by digest)
         run: docker pull "$(sed -n 's/^FROM //p' tests/fmd-server/Dockerfile)"
       - name: Run tests
