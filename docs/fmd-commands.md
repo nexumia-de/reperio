@@ -52,6 +52,22 @@ the app's strings[^strings]. Each command names the Android permissions
 it needs and answers "missing permission" otherwise; Reperio needs the
 same honesty per command ([Linux mapping](linux-mapping.md)).
 
+# In Reperio
+
+`fmd/items.py` builds and parses the item plaintexts below;
+`device/parser.py` turns a command line into a name and arguments. Over
+FMD Server the line has no keyword and no password, so the parser takes
+`<command> <options>`. The SMS transport will later have to strip
+`<keyword> <password>` (and check the sender) before it calls the
+parser; that is not built. The parser rejects unknown names and
+options outside the usage strings above; the device loop deletes such
+commands ([architecture](architecture.md#command-contract)).
+`lock` keeps the rest of the line as one message argument. The
+location parser ignores unknown extra fields and requires `lat`,
+`lon`, `provider`, `bat` and `date`; that `provider`, `bat` and `date`
+are required is Reperio's reading of the field table, not verified
+against `FmdLocation.kt` nullability.
+
 # Over FMD Server
 
 The encrypted command item holds the command **without the keyword**:
