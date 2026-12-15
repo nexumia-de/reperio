@@ -127,6 +127,16 @@ existing `U`.
 server compares hashes and returns an access token and `C_master`; the
 client opens `K_master` with `K_pmk`.
 
+**Passphrase change**: the client picks a new `S`, derives the keys
+from the new passphrase, seals the unchanged `K_master` under the new
+`K_pmk` and sends `S, K_auth, C_master` with its token. FMD Android
+does not ask for the old passphrase and replaces its stored `K_pwk`
+only when the server accepted[^repo].
+
+**Token refresh**: no passphrase; `K_auth` is derived again from the
+stored `K_pwk` and sent as a login. The `C_master` of that answer is
+not used[^repo].
+
 **Upload / download**: as in "One data item". The list of ids comes
 from the server unauthenticated; that is the accepted completeness gap.
 
@@ -179,12 +189,21 @@ itself does not check the salt's length, only that it is
 Base64[^apiv2]; an account registered by a third-party client with
 another salt size is valid for the server and refused by Reperio with
 a `ValueError`, which the account code must turn into a message for
-the user.
+the user. `reperio/fmd/account.py` does: it checks the salt before the
+key derivation and raises `IncompatibleAccount` ("made by an
+incompatible client"), as it does for `protoVersion` 1. It also decodes
+Base64 strictly (standard alphabet, padding, no line breaks), where
+the server's decoder (Go's `base64.StdEncoding`) skips line breaks;
+upstream's clients send none[^repo].
 
 A data key that decrypts correctly but is not 32 bytes long is treated
 like any other damaged item (`CryptoError`). A username or passphrase
 that is not valid Unicode makes Python raise `UnicodeEncodeError`,
 which holds the text; callers must not log or report it.
+`account.py` tests both before any derivation or request: the username
+against the server's rule (`^[-_a-zA-Z0-9]{1,64}$`), the passphrase for
+being encodable, and raises `InvalidUsername` or `InvalidPassphrase`
+with no chained exception.
 
 # Not yet in the protocol
 
