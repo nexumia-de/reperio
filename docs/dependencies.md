@@ -32,7 +32,7 @@ phone; measure the time on the device before choosing.
 
 # From phosh-toolkit
 
-Planned: `settings`, `style`, `keyring`, `http`, `tasks`,
+`http` is used by `reperio/fmd/api.py` (injectable transport, imported late). Planned: `settings`, `style`, `keyring`, `tasks`,
 `feedback`, `release_notes`, and `location` with
 `flatpak/libshumate.yml` for the controller's map. Add Reperio to
 [Used by](../../phosh-toolkit/docs/shared-connection.md#used-by) with

@@ -10,6 +10,8 @@ sources:
     resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/openapi-v2.yaml
   - id: apiv2
     resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/apiv2.go
+  - id: api
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/api.go
   - id: access
     resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/user/access.go
   - id: userrepo
@@ -47,8 +49,8 @@ description (`backend/swagger-ui`).
 | `DELETE /data/{type}/{id}` | yes | delete one item by its 32-hex-digit id |
 | `GET /messages` | yes | messages from the server to the account |
 | `DELETE /messages/{id}` | yes | delete one message (UUID) |
-| `GET /tileServerUrl` | no | map tile URL template the web interface uses |
-| `GET /version` | no | server version, may start with `v` |
+| `GET /tileServerUrl` | no | map tile URL template the web interface uses (plain text body)[^apiv2] |
+| `GET /version` | no | server version, may start with `v` (plain text body, not JSON)[^api] |
 
 Routes as registered in `apiv2.go`[^apiv2].
 
@@ -81,7 +83,7 @@ Messages          { items: [ { uuid, unixMillis, code, text } ] }
 
 | Code | Where | Meaning |
 |---|---|---|
-| 400 | all | invalid JSON, invalid username, username taken, bad Authorization header |
+| 400 | all | invalid JSON, invalid username, username taken, invalid Base64 in a register field, user creation failed, bad Authorization header[^apiv2] |
 | 401 | authenticated calls | token invalid or expired: log in again |
 | 401 | register | registration token wrong |
 | 403 | login | wrong credentials |
@@ -170,6 +172,7 @@ described here on purpose ([overview](overview.md#out-of-scope)).
 
 [^openapi]: `openapi-v2.yaml`: paths and schemas.
 [^apiv2]: `apiv2.go`: route table, handlers.
+[^api]: `api.go`: `getVersion` writes `constants.VERSION` as plain text.
 [^access]: `access.go`: `MAX_ALLOWED_ATTEMPTS`, `DURATION_LOCKED_SECS`, `DEFAULT_TOKEN_VALID_SECS`, `MAX_TOKEN_VALID_SECS`.
 [^userrepo]: `user_repository.go`: `IsUsernameValid`, `AddDataV2`, `PushUser`.
 [^config]: `config.example.yml`.
