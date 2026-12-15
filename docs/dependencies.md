@@ -56,7 +56,8 @@ upstream's code ([crypto test vectors](crypto-test-vectors.md)).
 # From phosh-toolkit
 
 `http` is used by `reperio/fmd/api.py` (injectable transport,
-imported late). Planned: `settings`, `style`, `keyring`, `tasks`,
+imported late), `keyring` by `reperio/fmd/keys.py` (injectable,
+imported late). Planned: `settings`, `style`, `tasks`,
 `feedback`, `release_notes`, and `location` with
 `flatpak/libshumate.yml` for the controller's map. Reperio is listed in
 [Used by](../../phosh-toolkit/docs/shared-connection.md#used-by).

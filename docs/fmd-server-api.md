@@ -95,7 +95,14 @@ Messages          { items: [ { uuid, unixMillis, code, text } ] }
 
 - The client asks for a session length in `sessionDurationSeconds`.
   The server's constants are 15 minutes default and one week
-  maximum[^access]; how a longer request is cut was not read.
+  maximum[^access]: `0` gives the default, anything above the maximum
+  is cut to it (`CreateNewAccessToken`). Reperio asks for the maximum.
+- Register and the passphrase change answer a token of the default 15
+  minutes, whatever the client would like[^apiv2].
+- Sessions live in the server's memory: a restart of the server ends
+  all of them[^access].
+- Logout revokes the one token; the passphrase change and the deletion
+  of the account revoke all of the account's tokens[^userrepo].
 - After 7 failed logins an account is locked for 10 minutes; each
   further failure extends the lock[^access]. The server then stores a
   message with code 2 for the account.
@@ -173,7 +180,7 @@ described here on purpose ([overview](overview.md#out-of-scope)).
 [^openapi]: `openapi-v2.yaml`: paths and schemas.
 [^apiv2]: `apiv2.go`: route table, handlers.
 [^api]: `api.go`: `getVersion` writes `constants.VERSION` as plain text.
-[^access]: `access.go`: `MAX_ALLOWED_ATTEMPTS`, `DURATION_LOCKED_SECS`, `DEFAULT_TOKEN_VALID_SECS`, `MAX_TOKEN_VALID_SECS`.
-[^userrepo]: `user_repository.go`: `IsUsernameValid`, `AddDataV2`, `PushUser`.
+[^access]: `access.go`: `MAX_ALLOWED_ATTEMPTS`, `DURATION_LOCKED_SECS`, `DEFAULT_TOKEN_VALID_SECS`, `MAX_TOKEN_VALID_SECS`, `CreateNewAccessToken`, the `accessTokens` map.
+[^userrepo]: `user_repository.go`: `IsUsernameValid`, `AddDataV2`, `PushUser`, `UpdateUserPasswordV2`, `DeleteUser`.
 [^config]: `config.example.yml`.
 [^downloader]: `ServerCommandDownloader.kt`.
