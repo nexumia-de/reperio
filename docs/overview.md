@@ -67,7 +67,8 @@ and the one of the device it looks for.
 
 # State
 
-No code. This bundle was written from the upstream sources; nothing in
+No code. Scope, licence and backend are
+[decided](decisions/scope-and-backend.md). This bundle was written from the upstream sources; nothing in
 it was tried against a running server or on the phone yet. Each concept
 says what is read from source and what is an assumption.
 

@@ -21,20 +21,21 @@ Reperio has no host of its own and no default server yet
 
 Read from GitLab without problems: `gitlab.com` (FMD sources).
 
-Blocked for the cloud agent on 2026-12-15 (proxy 403, each tested with
-`curl`):
+Needed by the cloud agent; blocked at first, allowed by the owner in
+the Default environment on 2026-12-15:
 
 ```
 fmd-foss.org
 server.fmd-foss.org
+server-edge.fmd-foss.org
 api.beacondb.net
 unifiedpush.org
 ntfy.sh
 ```
 
 `fmd-foss.org` is the user documentation (its source was read from
-GitLab instead). `server.fmd-foss.org` would answer whether the hosted
-instance serves API v2. `unifiedpush.org` holds the Linux D-Bus
+GitLab instead). The two server hosts answer which API the hosted
+instances serve (read-only version call only; never test against them). `unifiedpush.org` holds the Linux D-Bus
 specification needed for the push design. `ntfy.sh` and
 `api.beacondb.net` are only needed for manual tests. Tests in CI need
 none of them: they use a local FMD Server.

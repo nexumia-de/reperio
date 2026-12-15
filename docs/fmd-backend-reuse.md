@@ -76,23 +76,22 @@ use"[^hosted]. Their policy:
   early 2027, with shorter retention.
 
 The policy does not mention third-party clients, neither allowing nor
-forbidding them. Whether the hosted instances already serve API v2 was
-not checked (the hosts are blocked in the development environment,
-[network hosts](network-hosts.md)).
+forbidding them. Both hosted instances answered `0.17.1` on
+`/api/v2/version` on 2026-12-15, so they serve API v2.
 
-# Recommendation
+# Decided
+
+[Decision](decisions/scope-and-backend.md): the user enters the server.
 
 1. Develop and test against a **self-hosted** FMD Server (container on
    the development machine and in CI); never run tests against the
    hosted instances.
-2. Let the user type any server address; do not ship a default before
-   point 3.
-3. **Ask the FMD team** (Matrix `#fmd:matrix.org` or a GitLab issue)
-   before offering their hosted instance as a suggestion in the app,
-   and offer to be listed under community clients. It is their
-   donation-funded service; a new client that polls badly could cost
-   them. Send `User-Agent: reperio/<version>` so they can tell the
-   client apart.
+2. The app has no default server and suggests none. The user types the
+   address of any FMD Server, self-hosted or hosted, at their own
+   choice.
+3. Send `User-Agent: reperio/<version>` so a server operator can tell
+   the client apart. Telling the FMD team about the client and asking
+   to be listed under community clients is polite once it works.
 
 # Licence
 
@@ -105,9 +104,10 @@ protocol paper say GPL-3.0-or-later[^openapi].
   copying upstream code or texts**. If code, strings or icons are ever
   taken over, Reperio must be GPL-3.0-or-later-compatible and name the
   holders in `REUSE.toml`.
-- Recommended licence for Reperio: **GPL-3.0-or-later**, the same as
-  upstream and as phosh-toolkit. It keeps the option of reusing
-  upstream material and of giving code back. The owner decides.
+- Reperio is **GPL-3.0-or-later**
+  ([decision](decisions/scope-and-backend.md)), the same as upstream
+  and phosh-toolkit. It keeps the option of reusing upstream material
+  and of giving code back.
 - The name: "FMD" and its logo belong to upstream. The description may
   say "works with FMD Server"; the app must not look official
   ([name decision](decisions/app-name.md)).

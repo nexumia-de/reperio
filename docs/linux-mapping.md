@@ -22,7 +22,9 @@ counterpart on the phone ([device](../../phosh-toolkit/docs/device.md):
 Fairphone 6, Phosh on postmarketOS). The tables give the **planned**
 mechanism. Everything marked "assumed" comes from general knowledge of
 the Linux desktop stack, not from a test; verify on the phone before
-building on it and replace the mark with the finding.
+building on it and replace the mark with the finding. The checks are
+done by an agent session with access to the phone, as for the
+[device facts](../../phosh-toolkit/docs/device.md).
 
 # Commands
 
@@ -69,13 +71,18 @@ a UnifiedPush distributor app[^push]. Options on Linux:
 
 | Option | How | For | Against |
 |---|---|---|---|
-| A. UnifiedPush over D-Bus | register with a Linux distributor through the UnifiedPush D-Bus interface, upload the endpoint it gives | the standard; one connection shared by all apps | needs a distributor installed on the phone; which exist for Phosh and whether postmarketOS packages one is **not checked** (`unifiedpush.org` was blocked) |
+| A. UnifiedPush over D-Bus | register with a Linux distributor through the UnifiedPush D-Bus interface, upload the endpoint it gives | the standard; one connection shared by all apps | needs a distributor installed on the phone; the only Linux distributor on unifiedpush.org's list is KUnifiedPush, a KDE service (2026-12-15); whether postmarketOS packages it is not checked |
 | B. Own ntfy subscription | Reperio makes a random topic on an ntfy server, uploads `https://<ntfy>/<topic>` as push URL and keeps a subscription open itself | no extra app | own long-lived connection; the server rewrites `/UP?` to `/message?` in the URL[^userrepo], so the URL form must be tested against ntfy |
 | C. Polling | `GET /data/command` every few minutes | always works, also keeps the account "active" on hosted servers | slow, costs battery and server load |
 
-Plan: C first (simple, shows the whole chain works), then A or B.
-Polling stays as the safety net because the server sends each push once
-with a 10 s timeout.
+Plan: C first (simple, shows the whole chain works), then **ntfy**:
+the phone already uses ntfy, so the wake-up goes through the same ntfy
+server instead of a second push service. Two ways, to be chosen when
+the ntfy app on the phone has been looked at: that app hands out
+UnifiedPush endpoints over D-Bus (option A with it as distributor, one
+connection for everything), or Reperio subscribes to its own topic on
+that server (option B). Polling stays as the safety net because the
+server sends each push once with a 10 s timeout.
 
 ## Suspend
 
@@ -107,7 +114,8 @@ messaging app also reads them; Reperio would only react to texts that
 start with the keyword and must not delete others. Needs
 `--system-talk-name=org.freedesktop.ModemManager1`. Access rules as in
 FMD: allowlist and password with a temporary allowlist
-([commands](fmd-commands.md#transports)). All assumed; later goal.
+([commands](fmd-commands.md#transports)). All assumed. Built early, right after the server route
+([roadmap](roadmap.md)).
 
 # Controller
 

@@ -17,8 +17,8 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
    phone is awake, and the limits during suspend are known and shown.
 4. **Controller**: log in to any FMD account from the phone, send
    commands, see locations on a map (finds an Android phone running FMD).
-5. **SMS transport**: commands by SMS from allowed numbers, without a
-   server.
 
-Which of these are wanted, and in which order, is the owner's choice
-(see the open `needs-owner` issues).
+**SMS transport** (commands by SMS from allowed numbers, without a
+server) comes early: right after goal 1, because an SMS is the most
+reliable way to reach a sleeping phone. Order and scope:
+[decision](decisions/scope-and-backend.md).
