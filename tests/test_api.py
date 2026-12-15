@@ -162,7 +162,7 @@ def test_unknown_data_type_is_refused_before_any_request(fake):
 
 def test_messages(fake):
     msg = {"uuid": "u-1", "unixMillis": 1, "code": 2, "text": ""}
-    fake.answer(body={"items": [msg]})
+    fake.answer(body={"messages": [msg]})
     fake.answer()
     assert fake.api.get_messages("T") == [msg]
     assert last(fake)[1] == "/api/v2/messages"

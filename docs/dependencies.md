@@ -11,7 +11,7 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 | Module | Version | Licence | Use |
 |---|---|---|---|
 | `phosh-toolkit` | v0.9.1 (`7dc37483`) | GPL-3.0-or-later (its `LICENSE`) | `feedback` (Report a Problem) and `release_notes` in the skeleton; more modules as they are used. Pinned by tag and commit in the Flatpak manifest and in `.github/workflows/ci.yml`; its own dependencies (libsoup, libsecret) come with the GNOME runtime. |
-| `python3-cryptography` (`cryptography`) | 51.0.1 | Apache-2.0 OR BSD-3-Clause (`LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD` in the sdist) | Argon2id, HKDF-SHA256 and AES-256-GCM in `reperio/fmd/crypto.py` ([protocol](fmd-server-protocol.md#primitives)). Built from the PyPI sdist in the Flatpak ([build from source](#built-from-source)), linked dynamically against the runtime's OpenSSL, which must be 3.2 or newer; its 33 Rust crates (all MIT, Apache-2.0, BSD-3-Clause or a mix of these, read from their `Cargo.toml`) are compiled in. Updates through `x-checker-data` (PyPI) and Dependabot (`requirements.txt`; tests use the wheel). |
+| `python3-cryptography` (`cryptography`) | 51.0.1 | Apache-2.0 OR BSD-3-Clause (`LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD` in the sdist) | Argon2id, HKDF-SHA256 and AES-256-GCM in `reperio/fmd/crypto.py` ([protocol](fmd-server-protocol.md#primitives)). Built from the PyPI sdist in the Flatpak ([build from source](#built-from-source)), linked dynamically against the runtime's OpenSSL, which must be 3.2 or newer; its 33 vendored Rust crates (MIT, Apache-2.0, BSD-3-Clause, or a choice between them; `self_cell` is Apache-2.0 OR GPL-2.0-only and Apache-2.0 is used; read from their `Cargo.toml`) are fetched, but only 15 are linked into the binary (`asn1`, `base64`, `bitflags`, `cfg-if`, `foreign-types`, `foreign-types-shared`, `itoa`, `libc`, `once_cell`, `openssl`, `openssl-sys`, `pem`, `pyo3`, `pyo3-ffi`, `self_cell`, from `cargo tree -e normal` minus proc-macro and build crates); the rest run at compile time. All 33 licence texts are installed anyway. Updates through `x-checker-data` (PyPI) and Dependabot (`requirements.txt`; tests use the wheel). |
 | `python3-maturin` (`maturin`, build time only, removed from the app) | 1.16.0 | MIT OR Apache-2.0 (`license-mit`, `license-apache`) | PEP 517 build backend `cryptography` requires (`maturin >=1.14.1, <2`). Built from the PyPI sdist with `--no-default-features`; its crates (mostly MIT or Apache-2.0, some Unicode-3.0, MPL-2.0, ISC, Zlib) never reach the app. |
 | `org.freedesktop.Sdk.Extension.rust-stable` (build time only) | the runtime's branch | the Rust toolchain: MIT OR Apache-2.0 | `cargo` and `rustc` for the two modules above (`maturin` needs 1.89, `cryptography` 1.85). |
 | `python3-cffi` (`cffi`) | 2.1.1 | MIT-0 (wheel metadata; `LICENSE`) | required by `cryptography` on CPython. Built from the PyPI sdist against the runtime's libffi; bundles nothing. |
@@ -69,7 +69,7 @@ Update both when `x-checker-data` bumps an sdist: unpack it and run
 `flatpak-cargo-generator.py <sdist>/Cargo.lock -o flatpak/<name>-cargo-sources.json`
 from [flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo)
 (`aiohttp`, `PyYAML`, `tomlkit`; the version used had SHA-256
-`0a2db6be87d75910...` and was not pinned to a commit). A bumped sdist with
+`0a2db6be87d75910facef28ab46d4d6460802e8419ab850d0caa6a364d26b380` and was not pinned to a commit). A bumped sdist with
 stale crates fails the offline build.
 
 Verified on 2026-12-15 in a container (x86_64, Rust 1.97, OpenSSL 3.0):

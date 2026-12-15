@@ -118,8 +118,11 @@ class Api:
     # Server messages
 
     def get_messages(self, token):
-        """GET /messages -> [{uuid, unixMillis, code, text}]."""
-        return self._json("GET", "/messages", token).get("items") or []
+        """GET /messages -> [{uuid, unixMillis, code, text}].
+
+        The server wraps the list as {"messages": [...]}, not "items"
+        like the data calls."""
+        return self._json("GET", "/messages", token).get("messages") or []
 
     def delete_message(self, token, uuid):
         """DELETE /messages/{id}."""
