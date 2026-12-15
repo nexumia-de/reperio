@@ -25,14 +25,18 @@ jobs:
       - name: Install dependencies
         run: |
           sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 \
-            install -y -q --no-install-recommends python3-pytest python3-gi \
+            install -y -q --no-install-recommends python3-venv python3-gi \
             gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-secret-1 \
             glib-networking xvfb xauth dbus
+      - name: Install pytest (pinned in requirements-dev.txt)
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --no-input -r requirements-dev.txt
       - name: Run tests
         env:
           PYTHONPATH: phosh-toolkit/lib
           PHOSH_TOOLKIT_TEST_KEYRING: memory
-        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest -v tests
+        run: dbus-run-session -- xvfb-run -a "$RUNNER_TEMP/venv/bin/python" -m pytest -v tests
 
   flatpak:
     permissions:

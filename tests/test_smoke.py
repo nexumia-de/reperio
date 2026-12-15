@@ -1,4 +1,5 @@
 import importlib
+import os
 
 import pytest
 
@@ -15,10 +16,11 @@ def test_subpackages_import(name):
 
 
 def test_application_id_in_gtk():
-    pytest.importorskip("gi", exc_type=ImportError)
-    pytest.importorskip("phosh_toolkit")
+    # CI installs the GTK stack, so a missing one is a failure there.
     try:
         from reperio.application import Application
     except (ImportError, ValueError) as error:
+        if os.environ.get("CI"):
+            raise
         pytest.skip(f"GTK stack not available: {error}")
     assert Application().get_application_id() == reperio.APP_ID
