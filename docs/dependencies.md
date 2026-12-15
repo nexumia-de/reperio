@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Dependencies
-description: Third-party components of Reperio with version and licence. None added yet; the candidates for the protocol's cryptography are listed with what must be checked first.
+description: Third-party components of Reperio with version and licence, and the tools used only to make the crypto test vectors.
 tags: [dependencies, licence]
 generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 ---
@@ -12,27 +12,46 @@ None.
 
 # Needed by the protocol
 
-[Protocol v2](fmd-server-protocol.md#primitives) needs Argon2id,
-HKDF-SHA256 and AES-256-GCM. SHA-256, SHA-512 and HMAC are in Python's
-standard library; HKDF is a few lines on top of `hmac` (RFC 5869).
-Argon2id and AES-GCM are not in the standard library.
+[Protoco# Added
 
-Candidates, **not checked yet** (licence to be read from their files,
-presence in the GNOME runtime, build cost for aarch64):
+Pinned in `requirements.txt`. Licences read from the files in the
+wheels on 2026-12-15.
 
-| Need | Candidate | To check |
+| Component | Version | Licence | For |
+|---|---|---|---|
+| `cryptography` | 51.0.1 | Apache-2.0 OR BSD-3-Clause (`LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD`) | Argon2id, HKDF-SHA256 and AES-256-GCM in `reperio/fmd/crypto.py` ([protocol](fmd-server-protocol.md#primitives)) |
+| `cffi` | 2.1.1 | MIT-0 | required by `cryptography` on CPython |
+| `pycparser` | 3.12 | BSD-3-Clause | required by `cffi` |
+
+All are compatible with GPL-3.0-or-later. The PyPI wheels of
+`cryptography` contain OpenSSL (Apache-2.0), linked statically; the
+wheel used here reports OpenSSL 4.1.1. Argon2id in `cryptography`
+needs OpenSSL 3.2 or newer.
+
+`cryptography` was chosen because it covers all three primitives in
+one maintained package, with wheels for x86_64 and aarch64, so the
+Flatpak needs no Rust toolchain if it installs the wheels. `argon2-cffi`,
+PyNaCl and a GnuTLS binding would each cover only part and were not
+looked at further.
+
+Open: the Flatpak module (wheels for both architectures with
+`x-checker-data`, licence texts installed) comes with the manifest;
+and the time and the 128 MiB of Argon2id inside the sandbox on the
+phone are not measured yet. On the development machine `K_pwk` takes
+about 0.1 s.
+
+# Only for making test vectors
+
+Not shipped and not needed to run the tests; used once to run
+upstream's code ([crypto test vectors](crypto-test-vectors.md)).
+
+| Tool | Version | Licence |
 |---|---|---|
-| AES-256-GCM | `cryptography` (Python) | needs a Rust toolchain to build in the Flatpak; whether the runtime ships it |
-| AES-256-GCM | GnuTLS or Nettle through an existing binding | whether a GObject-introspectable API exists in the runtime |
-| Argon2id | `argon2-cffi` with `libargon2` | cffi build in the Flatpak |
-| Argon2id and AES-GCM | `PyNaCl` / libsodium | AES-256-GCM in libsodium depends on CPU support; check on the Fairphone |
+| Kotlin compiler | 2.2.21 | Apache-2.0 |
+| Bouncy Castle `bcprov-jdk18on` | 1.86 | MIT (Bouncy Castle Licence) |
+| `@noble/hashes` | 2.4.0 | MIT |
 
-128 MiB of Argon2 memory must be available inside the sandbox on the
-phone; measure the time on the device before choosing.
-
-# From phosh-toolkit
-
-Planned: `settings`, `style`, `keyring`, `http`, `tasks`,
+, `keyring`, `http`, `tasks`,
 `feedback`, `release_notes`, and `location` with
 `flatpak/libshumate.yml` for the controller's map. Add Reperio to
 [Used by](../../phosh-toolkit/docs/shared-connection.md#used-by) with

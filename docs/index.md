@@ -28,7 +28,8 @@ history: [log.md](log.md).
 * [Linux mapping](linux-mapping.md) - Each FMD feature and the Linux/Phosh mechanism that could provide it; what is verified and what is not.
 * [Architecture](architecture.md) - Proposed processes and modules: background service, protocol core, GTK window.
 * [Network hosts](network-hosts.md) - Hosts the app and the development environment need.
-* [Dependencies](dependencies.md) - Third-party components; none added yet, candidates listed.
+* [Dependencies](dependencies.md) - Third-party components with version and licence.
+* [Crypto test vectors](crypto-test-vectors.md) - Where the protocol v2 vectors come from, what they prove, how to make them again.
 
 # Decisions
 
