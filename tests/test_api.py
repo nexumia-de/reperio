@@ -5,43 +5,13 @@ of phosh_toolkit.http.Client.request: it raises an error with `status`
 for 4xx/5xx and with `kind` and no status when there is no answer."""
 import json
 import threading
-import urllib.error
-import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
 from reperio.fmd import api as fmd_api
 from reperio.fmd import errors
-
-
-class HttpError(Exception):
-    def __init__(self, kind, status=0):
-        super().__init__(kind)
-        self.kind = kind
-        self.status = status
-
-
-class Response:
-    def __init__(self, status, body):
-        self.status = status
-        self.body = body
-
-
-class Transport:
-    def request(self, method, url, headers=None, body=None,
-                content_type="application/json", timeout=None):
-        req = urllib.request.Request(url, data=body, method=method,
-                                     headers=dict(headers or {}))
-        if body is not None:
-            req.add_header("Content-Type", content_type)
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return Response(r.status, r.read())
-        except urllib.error.HTTPError as e:
-            raise HttpError("server", e.code) from None
-        except OSError:
-            raise HttpError("network") from None
+from transport import Response, Transport
 
 
 class Fake:

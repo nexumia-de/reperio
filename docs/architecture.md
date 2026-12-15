@@ -37,7 +37,8 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 |---|---|
 | `fmd/crypto.py` | key schedule, seal/open, item encryption ([protocol](fmd-server-protocol.md)); pure functions on bytes |
 | `fmd/api.py` | the REST calls and their errors ([API](fmd-server-api.md)); no crypto |
-| `fmd/account.py` | register, login, token refresh, passphrase change: joins crypto and api |
+| `fmd/account.py` | register, login, token refresh, passphrase change, deletion: joins crypto and api; its errors are messages for the user |
+| `fmd/keys.py` | `K_master` and `K_pwk` in the keyring, behind `KeyStore`; takes any object with `store`, `lookup`, `clear` |
 | `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
 | `device/wakeup/` | `poll.py`, later `unifiedpush.py` or `ntfy.py`; each only says "check now" |
@@ -71,6 +72,35 @@ A locked keyring after boot would stop the device client before the
 first unlock of the phone; to verify how the keyring behaves on Phosh
 with a lock screen PIN. Logs and problem reports never contain keys,
 tokens, coordinates or command arguments.
+
+As built (`fmd/account.py`, `fmd/keys.py`):
+
+- The keyring entries are `master-key` and `password-key` of schema
+  `de.nexumia.Reperio`, each 32 bytes as Base64. Server address and
+  username are not secrets and are not kept there; the caller passes
+  them in. A missing or damaged entry reads as "not logged in"
+  (`NotLoggedIn`), which is also what a locked keyring looks like:
+  `phosh_toolkit.keyring` answers `None` for both.
+- Without a Secret Service the toolkit keeps secrets in memory for the
+  session, so the phone stops being findable at the next start until
+  the user enters the passphrase again. The setup page has to say so
+  (nexumia-de/phosh-toolkit#97 lets an app ask the keyring).
+- `Account.call(request, *args)` is the only way to an authenticated
+  call: it adds the token and, on 401, logs in again with `K_pwk` and
+  repeats the call once. A token that was fetched for this very call is
+  not replaced again; no other error is retried, 423 included. Several
+  threads share one new login.
+- A passphrase change stores the new `K_pwk` only after the server
+  accepted. If the answer is lost, the old key is refused (403) at the
+  next login and the user logs in with the new passphrase; `K_master`
+  stays valid either way.
+- Whether the current passphrase is asked before a change or a deletion
+  is the UI's decision; the server needs only a valid token.
+- Errors for the user are `AccountError` (invalid username, passphrase
+  that is not Unicode text, account of an incompatible client, master
+  key that does not open, not logged in). They are raised outside the
+  `except` block that saw the cause, so no traceback chain leads to a
+  `UnicodeEncodeError` holding the passphrase.
 
 # UI
 
@@ -110,6 +140,15 @@ fixture reads and Dependabot (`docker`) updates
 ([dependency rule](../../phosh-toolkit/docs/dependency-updates.md)). The
 CI job `test` pulls it and runs every test; no extra job, so the
 ruleset is unchanged.
+
+`tests/fake_fmd.py` (`fake_fmd`) is the account part of the server in
+memory, written from the behaviour of upstream's handlers: status
+codes, sessions, lockout counter. `tests/test_account_server.py` runs
+one account life (register, logout, login from a fresh keyring, token
+replaced after revocation, passphrase change, delete) against the fake
+and, with the marker `server`, against the container, so the same
+steps show that fake and server agree. `tests/transport.py` is the
+urllib transport both use.
 
 # Order of work
 
