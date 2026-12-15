@@ -97,9 +97,19 @@ Rules: [adaptive libadwaita](../../phosh-toolkit/docs/adaptive-libadwaita.md),
 | UI | screenshots at 360×720 and desktop ([screenshot testing](../../phosh-toolkit/docs/screenshot-testing.md)) |
 | Manual, before a release | the stock web interface locates and rings the phone |
 
-The container image comes from `registry.gitlab.com`; whether CI can
-pull it must be checked and the image pinned by digest
-([dependency rule](../../phosh-toolkit/docs/dependency-updates.md)).
+The server fixture exists: `tests/fmd_server.py` (`fmd_server`, session
+scope) starts `registry.gitlab.com/fmd-foss/fmd-server` on a random
+localhost port, waits for `GET /api/v2/version` and removes the
+container afterwards. Tests using it carry `@pytest.mark.server`
+(`tests/test_fmd_server.py` is the first). Without docker they skip
+locally and fail when `CI` is set. No server configuration is needed:
+the empty `RegistrationToken` default accepts any registration
+(`config.example.yml` at `294e4953`). The image, tag `0.17.1` pinned by
+digest, is the `FROM` line of `tests/fmd-server/Dockerfile`, which the
+fixture reads and Dependabot (`docker`) updates
+([dependency rule](../../phosh-toolkit/docs/dependency-updates.md)). The
+CI job `test` pulls it and runs every test; no extra job, so the
+ruleset is unchanged.
 
 # Order of work
 
