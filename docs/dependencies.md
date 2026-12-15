@@ -8,7 +8,11 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 
 # Added
 
-None.
+| Module | Version | Licence | Use |
+|---|---|---|---|
+| `phosh-toolkit` | v0.9.1 (`7dc37483`) | GPL-3.0-or-later (its `LICENSE`) | `feedback` (Report a Problem) and `release_notes` in the skeleton; more modules as they are used. Pinned by tag and commit in the Flatpak manifest and in `.github/workflows/ci.yml`; its own dependencies (libsoup, libsecret) come with the GNOME runtime. |
+
+Runtime: `org.gnome.Platform` 51 (GTK 4, libadwaita, PyGObject).
 
 # Needed by the protocol
 

@@ -1,0 +1,5 @@
+# Release automation (phosh-toolkit docs/releases.md): changelog
+# fragments in changelog.d/, the version in the metainfo and in
+# reperio/__init__.py.
+metainfo = "data/de.nexumia.Reperio.metainfo.xml"
+version-files = ["reperio/__init__.py"]

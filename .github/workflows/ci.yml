@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The same toolkit commit the manifest pins.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nexumia-de/phosh-toolkit
+          ref: 7dc374834e1afcb4c8ec6e00281640cb3bccb1ec # v0.9.1
+          path: phosh-toolkit
+      - name: Install dependencies
+        run: |
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 \
+            install -y -q --no-install-recommends python3-pytest python3-gi \
+            gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-secret-1 \
+            glib-networking xvfb xauth dbus
+      - name: Run tests
+        env:
+          PYTHONPATH: phosh-toolkit/lib
+          PHOSH_TOOLKIT_TEST_KEYRING: memory
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest -v tests
+
+  flatpak:
+    permissions:
+      contents: write
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@7dc374834e1afcb4c8ec6e00281640cb3bccb1ec # v0.9.1
+    with:
+      manifest: de.nexumia.Reperio.yml
+      release: true
