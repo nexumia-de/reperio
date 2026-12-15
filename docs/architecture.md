@@ -74,7 +74,7 @@ is registered yet: `locate` and `ring` are issue #13.
 As built (`device/loop.py`, `device/wakeup/poll.py`); the wire side is
 in [protocol](fmd-server-protocol.md#replay-protection-for-commands).
 Nothing starts it yet: the application creates the `Loop` and the
-`Poller` once the setup page can make an account.
+`Poller` once the setup page can make an account (issue #33).
 
 One cycle, `Loop.run_once()`:
 
@@ -109,7 +109,8 @@ Failures:
   closed, the code that changes the passphrase, logs out or deletes the
   account takes the same lock for that call, so no cycle runs beside
   it. Inside a cycle `Account.call` is used from one thread only.
-- Server messages (`GET /messages`) are not read yet (issue #30).
+- Server messages (`GET /messages`) are not read by the loop; that and
+  starting the loop are issue #33.
 
 Logs hold item ids, the names of FMD's commands, the reason a command
 is unavailable and exception types. A command text that does not parse
