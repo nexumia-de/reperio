@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-15
+* **Update**: Test fixture (issue #24): the FMD Server container gets `FMD_METRICSADDRPORT=127.0.0.1:9100` (the default `[::1]:9100` fails without IPv6; `config/config.go` at fmd-server `294e4953`), `_wait_for_version` sleeps after a non-200 reply, and the image licence in [dependencies](dependencies.md) is GPL-3.0-or-later (`README.md:90`).
 * **Creation**: `fmd/items.py` (location and picture JSON, command text) and `device/parser.py` (command line to command) with tests (issue #11); [commands](fmd-commands.md) gains an "In Reperio" section. Review fixes: location `time` string, `locate` option combinations and `acc=`, upstream tokenising (quotes), stricter-than-upstream notes, web client facts (JPEG only, `bearing`). No field name changed.
 * **Creation**: Local FMD Server for tests (issue #9): fixture `tests/fmd_server.py`, marker `server`, `tests/test_fmd_server.py`, image pin `tests/fmd-server/Dockerfile` (0.17.1 by digest), `pytest.ini`, Dependabot `docker`, image pull in CI job `test`. [Architecture](architecture.md#tests), [dependencies](dependencies.md) and [network hosts](network-hosts.md) updated. Verified: skip locally and failure under `CI=1` without a pullable image; the container itself could not be started here (layer host blocked).
 * **Update**: pytest pinned to 9.2.0 in `requirements-dev.txt` (CI installs it into a venv instead of the unpinned apt package; Dependabot `pip`); the GTK smoke test fails instead of skipping when `CI` is set; listed in [dependencies](dependencies.md).
