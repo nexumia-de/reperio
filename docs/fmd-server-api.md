@@ -1,0 +1,176 @@
+---
+type: Reference
+title: FMD Server REST API v2
+description: The HTTP API of FMD Server that a device client or controller uses - endpoints, JSON bodies, status codes, sessions, lockout, limits, server messages and the push wake-up.
+resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/master/backend/openapi-v2.yaml
+tags: [fmd, api, rest]
+generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+sources:
+  - id: openapi
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/openapi-v2.yaml
+  - id: apiv2
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/apiv2.go
+  - id: access
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/user/access.go
+  - id: userrepo
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/user/user_repository.go
+  - id: config
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/config.example.yml
+  - id: downloader
+    resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/net/ServerCommandDownloader.kt
+---
+
+# Summary
+
+Base path `<server>/api/v2`, JSON bodies, errors as plain text.
+Fields ending in `64` are Base64. Authenticated calls send
+`Authorization: Bearer <accessToken>`[^openapi]. What is inside the
+encrypted fields: [protocol](fmd-server-protocol.md). API v2 carries
+only protocol v2. The server also serves a Swagger UI of this
+description (`backend/swagger-ui`).
+
+# Endpoints
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `GET /account/{name}/salt` | no | salt and protocol version of an account |
+| `POST /account/login` | no | access token and sealed master key |
+| `POST /account/register` | no | create the account, logged in at once |
+| `POST /account/logout` | yes | revoke this token |
+| `DELETE /account` | yes | delete the account and its data |
+| `GET /account/push_url` | yes | read the push URL |
+| `POST /account/push_url` | yes | set the push URL (`""` clears it) |
+| `POST /account/password` | yes | new salt, auth key and re-sealed master key; revokes all sessions, returns a new token |
+| `GET /data/{type}` | yes | all items of `command`, `location` or `picture` |
+| `POST /data/{type}` | yes | add items |
+| `DELETE /data/{type}/all` | yes | delete all items of the type |
+| `DELETE /data/{type}/{id}` | yes | delete one item by its 32-hex-digit id |
+| `GET /messages` | yes | messages from the server to the account |
+| `DELETE /messages/{id}` | yes | delete one message (UUID) |
+| `GET /tileServerUrl` | no | map tile URL template the web interface uses |
+| `GET /version` | no | server version, may start with `v` |
+
+Routes as registered in `apiv2.go`[^apiv2].
+
+# Bodies
+
+```
+SaltResponse      { salt64, protoVersion }
+LoginRequest      { username, passwordHash64, sessionDurationSeconds }
+LoginResponse     { accessToken, encMasterKey64 }
+RegisterRequest   { username, salt64, protoVersion, passwordHash64,
+                    encMasterKey64, registrationToken }
+RegisterResponse  { accessToken }
+PushUrl           { url }
+PasswordRequest   { newSalt64, newPasswordHash64, newEncMasterKey64 }
+PasswordResponse  { accessToken }
+Data              { items: [ { clientItemIdHex, unixMillis, ciphertext64 } ] }
+Messages          { items: [ { uuid, unixMillis, code, text } ] }
+```
+
+- `passwordHash64` is `K_auth`, not a hash of it.
+- `encMasterKey64` is `C_master` (IV included).
+- `protoVersion` is `2` for new accounts. For an account on the old
+  protocol the salt call answers `1` and `encMasterKey64` is empty;
+  such an account must use API v1, which Reperio does not implement.
+- `registrationToken` must be present; empty when the server asks for
+  none (`RegistrationToken` in the server configuration[^config]).
+- Usernames match `^[-_a-zA-Z0-9]{1,64}$`[^userrepo].
+
+# Status codes
+
+| Code | Where | Meaning |
+|---|---|---|
+| 400 | all | invalid JSON, invalid username, username taken, bad Authorization header |
+| 401 | authenticated calls | token invalid or expired: log in again |
+| 401 | register | registration token wrong |
+| 403 | login | wrong credentials |
+| 404 | salt, login, delete item | account or item not found |
+| 423 | login | account locked |
+| 500 | data, messages, register | server failure |
+
+# Sessions and lockout
+
+- The client asks for a session length in `sessionDurationSeconds`.
+  The server's constants are 15 minutes default and one week
+  maximum[^access]; how a longer request is cut was not read.
+- After 7 failed logins an account is locked for 10 minutes; each
+  further failure extends the lock[^access]. The server then stores a
+  message with code 2 for the account.
+- Request bodies are limited to 15 MB (`backend/api.go`).
+
+A device client must expect 401 at any time, log in again with the
+stored `K_pwk` and repeat the call once. FMD Android retries a failed
+command download up to three times, one and two seconds apart, and does
+not retry on 423[^downloader].
+
+# Server messages
+
+Plain (not encrypted) notes from the server to the clients:
+
+| `code` | Meaning | `text` |
+|---|---|---|
+| 1 | other | free text to show |
+| 2 | account locked after failed logins | empty; `unixMillis` is the time |
+
+FMD Android fetches them after each command download and shows a
+notification[^downloader]. Whether it deletes them afterwards was not
+read.
+
+# Data retention
+
+The server keeps the newest `MaxSavedLoc` locations (default 500) and
+`MaxSavedPic` pictures (default 10) per account and prunes on every
+upload[^config][^userrepo]. Commands stay until the device deletes
+them.
+
+# Push wake-up
+
+When a controller posts an item of type `command`, the server calls
+the account's push URL[^userrepo]:
+
+```
+POST <push url, with "/UP?" replaced by "/message?">
+Content-Encoding: aes128gcm
+TTL: 86400
+Urgency: high
+User-Agent: fmd-server/<version>
+
+{ "message": "fmd app wakeup", "priority": 5 }
+```
+
+The body is not encrypted and carries nothing; the header only makes it
+look like WebPush so that push servers accept it. The device reacts to
+*any* push by downloading its commands. Timeout 10 s, no retry: a
+device that misses the push sees the command only at its next poll.
+No push URL means no wake-up at all.
+
+# Flows
+
+**Device, first start**: `GET /version` → `POST /account/register`
+→ `POST /account/push_url`.
+
+**Device, on wake-up or poll**: `GET /data/command` → for each item
+in `unixMillis` order: check, decrypt, run, `DELETE
+/data/command/{id}` → `GET /messages` → answers as `POST
+/data/location` or `POST /data/picture`.
+
+**Controller**: `GET /account/{name}/salt` → `POST /account/login`
+→ `POST /data/command` → poll `GET /data/location` until an item
+newer than the command appears.
+
+When exactly FMD Android deletes a command it ran was not traced; the
+skip cases delete it at once ([protocol](fmd-server-protocol.md#replay-protection-for-commands)).
+
+# API v1
+
+Still served under `/api/v1` for old accounts: RSA key pair per
+account, password-wrapped private key, one pending command. Not
+described here on purpose ([overview](overview.md#out-of-scope)).
+
+[^openapi]: `openapi-v2.yaml`: paths and schemas.
+[^apiv2]: `apiv2.go`: route table, handlers.
+[^access]: `access.go`: `MAX_ALLOWED_ATTEMPTS`, `DURATION_LOCKED_SECS`, `DEFAULT_TOKEN_VALID_SECS`, `MAX_TOKEN_VALID_SECS`.
+[^userrepo]: `user_repository.go`: `IsUsernameValid`, `AddDataV2`, `PushUser`.
+[^config]: `config.example.yml`.
+[^downloader]: `ServerCommandDownloader.kt`.

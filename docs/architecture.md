@@ -1,0 +1,108 @@
+---
+type: Design
+title: Proposed architecture
+description: How Reperio is cut - a protocol core without GTK, a device service that runs commands, a GTK window for setup and state, later a controller - with module jobs, secrets and tests. A proposal, no code exists.
+tags: [architecture, design, modules, testing]
+status: draft
+generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+---
+
+# Summary
+
+One GTK application (`de.nexumia.Reperio`, Python, GTK4/libadwaita
+like the other apps) that can run without a window. The parts that
+speak FMD know nothing about GTK, so they are tested against a real FMD
+Server without a display.
+
+```
+            FMD Server  <---- browser (FMD web interface)
+                ^
+   HTTP         |         push / poll
+                v
+  +---------------------------+
+  |  fmd/      protocol core  |  crypto, api, items
+  +---------------------------+
+  |  device/   device client  |  loop, wake-up, commands/
+  +---------------------------+
+  |  ui/       window         |  setup, state, (controller)
+  +---------------------------+
+     GeoClue  sound  lock  NetworkManager  keyring
+```
+
+# Modules
+
+One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
+
+| Module | Job |
+|---|---|
+| `fmd/crypto.py` | key schedule, seal/open, item encryption ([protocol](fmd-server-protocol.md)); pure functions on bytes |
+| `fmd/api.py` | the REST calls and their errors ([API](fmd-server-api.md)); no crypto |
+| `fmd/account.py` | register, login, token refresh, passphrase change: joins crypto and api |
+| `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
+| `device/loop.py` | download, replay check, dispatch, delete, upload answers |
+| `device/wakeup/` | `poll.py`, later `unifiedpush.py` or `ntfy.py`; each only says "check now" |
+| `device/commands/` | one file per command: `available()` with a reason, `run(args)` |
+| `device/parser.py` | command line to command and arguments |
+| `ui/` | setup pages, state page, preferences |
+| `controller/` | later: device list, map, send command |
+
+`fmd/` is the candidate for a shared module only if a second app
+needs it ([toolkit rule](../../phosh-toolkit/docs/decisions/code-reuse.md)).
+
+# Command contract
+
+Each command reports whether it can run on this phone and why not
+(missing permission, missing service, not supported). The state page
+lists exactly that, because the web interface cannot show it
+([backend reuse](fmd-backend-reuse.md#limits-of-compatibility)). An
+unknown or unavailable command is deleted from the server and logged,
+never left to be retried forever.
+
+# Secrets
+
+| Secret | Where |
+|---|---|
+| `K_master`, `K_pwk` | Secret Service through `phosh_toolkit.keyring` |
+| access token | memory; fetched again with `K_pwk` |
+| passphrase | never stored |
+| last accepted command time | settings file; losing it weakens replay protection ([protocol](fmd-server-protocol.md#replay-protection-for-commands)) |
+
+A locked keyring after boot would stop the device client before the
+first unlock of the phone; to verify how the keyring behaves on Phosh
+with a lock screen PIN. Logs and problem reports never contain keys,
+tokens, coordinates or command arguments.
+
+# UI
+
+Rules: [adaptive libadwaita](../../phosh-toolkit/docs/adaptive-libadwaita.md),
+[design](../../phosh-toolkit/docs/design.md).
+
+- First run: server address, then "Create Account" or "Use Existing
+  Account", username and passphrase, with the warning that the
+  passphrase cannot be recovered and is needed on another device when
+  the phone is lost.
+- Main page: state (registered as, last contact, wake-up method), a
+  list of commands with "available" or the reason, a "Test" action that
+  runs locate and ring locally (FMD's in-app transport).
+- No destructive action in easy reach; "Delete Account" lives in
+  preferences and asks first, since it cannot be undone.
+
+# Tests
+
+| Level | What |
+|---|---|
+| Crypto vectors | fixed username, passphrase, salt, id and time with expected bytes; made once with upstream's implementation and recorded with the commit they came from |
+| Against a real server | CI starts the FMD Server container; register, push URL, post a command as controller, device loop answers, controller decrypts the location |
+| Commands | each `run` against a fake of its D-Bus service |
+| UI | screenshots at 360×720 and desktop ([screenshot testing](../../phosh-toolkit/docs/screenshot-testing.md)) |
+| Manual, before a release | the stock web interface locates and rings the phone |
+
+The container image comes from `registry.gitlab.com`; whether CI can
+pull it must be checked and the image pinned by digest
+([dependency rule](../../phosh-toolkit/docs/dependency-updates.md)).
+
+# Order of work
+
+Follows the [roadmap](roadmap.md): crypto with vectors, API and
+account, device loop with polling and `locate`, `ring`, the window,
+then wake-up, `lock`, `stats`. Each step is an issue.

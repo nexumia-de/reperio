@@ -1,0 +1,39 @@
+---
+type: Reference
+title: Dependencies
+description: Third-party components of Reperio with version and licence. None added yet; the candidates for the protocol's cryptography are listed with what must be checked first.
+tags: [dependencies, licence]
+generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+---
+
+# Added
+
+None.
+
+# Needed by the protocol
+
+[Protocol v2](fmd-server-protocol.md#primitives) needs Argon2id,
+HKDF-SHA256 and AES-256-GCM. SHA-256, SHA-512 and HMAC are in Python's
+standard library; HKDF is a few lines on top of `hmac` (RFC 5869).
+Argon2id and AES-GCM are not in the standard library.
+
+Candidates, **not checked yet** (licence to be read from their files,
+presence in the GNOME runtime, build cost for aarch64):
+
+| Need | Candidate | To check |
+|---|---|---|
+| AES-256-GCM | `cryptography` (Python) | needs a Rust toolchain to build in the Flatpak; whether the runtime ships it |
+| AES-256-GCM | GnuTLS or Nettle through an existing binding | whether a GObject-introspectable API exists in the runtime |
+| Argon2id | `argon2-cffi` with `libargon2` | cffi build in the Flatpak |
+| Argon2id and AES-GCM | `PyNaCl` / libsodium | AES-256-GCM in libsodium depends on CPU support; check on the Fairphone |
+
+128 MiB of Argon2 memory must be available inside the sandbox on the
+phone; measure the time on the device before choosing.
+
+# From phosh-toolkit
+
+Planned: `settings`, `style`, `keyring`, `http`, `tasks`,
+`feedback`, `release_notes`, and `location` with
+`flatpak/libshumate.yml` for the controller's map. Add Reperio to
+[Used by](../../phosh-toolkit/docs/shared-connection.md#used-by) with
+the first pull request that imports them.
