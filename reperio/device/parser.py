@@ -4,6 +4,7 @@ Over FMD Server the line has no keyword and no password, so it is
 `<command> <options>`. The SMS transport will later strip
 `<keyword> <password>` before calling `parse`; that is not built here.
 """
+import re
 from dataclasses import dataclass
 
 
@@ -25,7 +26,6 @@ _ON_OFF = {"on", "off"}
 
 # name -> allowed words per argument position; all are optional.
 _CHOICES = {
-    "locate": ({"last", "all", "cell", "fused", "gps"},),
     "gps": (_ON_OFF,),
     "bluetooth": (_ON_OFF,),
     "nodisturb": (_ON_OFF,),
@@ -35,7 +35,45 @@ _CHOICES = {
     "flash": (),
     "help": (),
 }
-_KNOWN = set(_CHOICES) | {"ring", "lock", "camera", "delete"}
+_KNOWN = set(_CHOICES) | {"locate", "ring", "lock", "camera", "delete"}
+
+
+def tokenize(line: str) -> tuple:
+    """Split on spaces; double quotes group words (docs/fmd-commands.md).
+
+    Same behaviour as upstream's `splitBySpaceWithQuotes`: a space inside
+    quotes does not split, then each token is stripped of whitespace and
+    of leading and trailing quotes, and blank tokens are dropped.
+    """
+    tokens, current, in_quote = [], [], False
+    for char in line:
+        if char == '"':
+            in_quote = not in_quote
+            current.append(char)
+        elif char == " " and not in_quote:
+            tokens.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    tokens.append("".join(current))
+    cleaned = (t.strip().strip('"') for t in tokens)
+    return tuple(t for t in cleaned if t.strip())
+
+
+_PROVIDERS = {"last", "all", "cell", "fused", "gps"}
+_ACC = re.compile(r"acc=(-?\d+)\Z")
+
+
+def _locate_args(words: tuple) -> tuple:
+    """Providers and `acc=<int>`; unknown words are ignored as upstream."""
+    args = [w for w in words if w in _PROVIDERS]
+    for word in words:
+        if _ACC.match(word):  # upstream: first acc= word; bad number = none
+            args.append(word)
+            break
+        if word.startswith("acc="):
+            break
+    return tuple(args)
 
 
 def _check_choices(name: str, args: tuple) -> None:
@@ -49,18 +87,18 @@ def _check_choices(name: str, args: tuple) -> None:
 
 def parse(line: str) -> Command:
     """Parse one command line; raise ParseError or UnknownCommand."""
-    stripped = line.strip()
-    if not stripped:
+    words = tokenize(line)
+    if not words:
         raise ParseError("empty command")
-    head, _, rest = stripped.partition(" ")
-    name = head.lower()
-    rest = rest.strip()
+    name = words[0].lower()
+    words = words[1:]
     if name not in _KNOWN:
         raise UnknownCommand(name)
-    words = tuple(rest.split())
     if name == "lock":
-        # The message is free text and may contain spaces.
-        return Command(name, (rest,) if rest else ())
+        # Upstream joins the tokens with one space.
+        return Command(name, (" ".join(words),) if words else ())
+    if name == "locate":
+        return Command(name, _locate_args(words))
     if name == "ring":
         if len(words) > 1 or (
             words and words[0] != "long" and not words[0].isdigit()

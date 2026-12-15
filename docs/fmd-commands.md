@@ -17,6 +17,10 @@ sources:
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/data/FmdPicture.kt
   - id: downloader
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/net/ServerCommandDownloader.kt
+  - id: splitter
+    resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/commands/StringSplitter.kt
+  - id: web
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/tree/294e4953b96835f48092fd0a717b4199fcced07a/web/src
   - id: sms
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/transports/SmsTransport.kt
 ---
@@ -59,14 +63,24 @@ same honesty per command ([Linux mapping](linux-mapping.md)).
 FMD Server the line has no keyword and no password, so the parser takes
 `<command> <options>`. The SMS transport will later have to strip
 `<keyword> <password>` (and check the sender) before it calls the
-parser; that is not built. The parser rejects unknown names and
-options outside the usage strings above; the device loop deletes such
-commands ([architecture](architecture.md#command-contract)).
-`lock` keeps the rest of the line as one message argument. The
-location parser ignores unknown extra fields and requires `lat`,
-`lon`, `provider`, `bat` and `date`; that `provider`, `bat` and `date`
-are required is Reperio's reading of the field table, not verified
-against `FmdLocation.kt` nullability.
+parser; that is not built.
+
+Tokenising follows upstream's `splitBySpaceWithQuotes`
+(`commands/StringSplitter.kt`)[^splitter]: split on spaces, double
+quotes group words, each token is stripped of whitespace and of leading
+and trailing quotes, blank tokens are dropped. `lock` joins its tokens
+with one space (`LockCommand.kt`: `args.joinToString(" ")`)[^commands].
+`locate` accepts any combination of `last|all|cell|fused|gps` and
+`acc=<int>` and ignores other words; an unparsable `acc=` counts as
+absent (`LocateCommand.kt`)[^commands].
+
+Reperio is stricter than upstream in two places: `ring` accepts only
+`long` or an integer (upstream falls back to the default duration for
+anything else, `RingCommand.kt`), and `delete <password> <x>` accepts
+only `dryrun` as `<x>` (upstream treats any second argument containing
+`dry` as a dry run, `DeleteCommand.kt`)[^commands]. Unknown commands and
+bad options raise errors; the device loop deletes such commands
+([architecture](architecture.md#command-contract)).
 
 # Over FMD Server
 
@@ -102,14 +116,29 @@ JSON, UTF-8[^location]:
 | `provider` | string | where the fix came from (`gps`, `fused`, a cell database, ...) |
 | `bat` | integer | battery level in percent |
 | `date` | integer | Unix time of the fix in milliseconds |
+| `time` | string | the same instant as text; Reperio writes Java's `Date.toString()` shape in UTC, `Mon Dec 15 12:00:00 UTC 2025`; ignored when parsing |
 
 Field names are the serialised ones (`heading`, `bat`, `date`
-differ from the Kotlin property names). The exact `provider` strings
-the web interface knows were not collected.
+differ from the Kotlin property names). `encodeToJson()` always writes
+`provider`, `lat`, `lon`, `bat`, `date` and `time` and leaves out
+optional fields that are null[^location]; Reperio requires exactly those
+five (not `time`) when parsing. `time` is `Date(timeMillis).toString()`
+upstream[^location]; the web interface requires it
+(`web/src/lib/api.ts`) and runs `new Date(loc.time)` on export
+(`SettingsModal.tsx:52`)[^web], so Reperio writes it. Java's own shape
+is used because JavaScript parses it and it matches upstream; the zone
+is fixed to UTC so the text does not depend on the phone's locale. The
+web client's type and CSV export read `bearing`, not `heading`
+(`api.ts`, `SettingsModal.tsx:56`)[^web]: an inconsistency inside
+upstream; the field stays `heading`. The exact `provider` strings the
+web interface knows were not collected.
 
 # Picture (plaintext of a `picture` item)
 
-JSON `{ "raw64": <Base64 image>, "mimeType": <string> }`[^picture].
+JSON `{ "raw64": <Base64 image>, "mimeType": <string> }`[^picture]. The
+web interface always renders `data:image/jpeg;base64,...` and ignores
+`mimeType` (`web/src/components/modals/PhotosModal.tsx:107`)[^web], so
+pictures must be JPEG to show there.
 
 # Background location upload
 
@@ -134,3 +163,5 @@ user's API key) with the cell the modem is on
 [^picture]: `FmdPicture.kt`.
 [^downloader]: `ServerCommandDownloader.kt`: keyword is prepended to the downloaded command.
 [^sms]: `SmsTransport.kt`.
+[^splitter]: `commands/StringSplitter.kt`, fmd-android `39b8e003`.
+[^web]: fmd-server `294e4953`, `web/src/lib/api.ts`, `components/modals/SettingsModal.tsx`, `components/modals/PhotosModal.tsx`.

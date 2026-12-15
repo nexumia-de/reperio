@@ -7,10 +7,23 @@ serialised ones, not the Kotlin property names.
 import base64
 import binascii
 import json
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from typing import Optional
 
 _OPTIONAL_LOCATION_FIELDS = ("accuracy", "altitude", "heading", "speed")
+
+
+_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def java_date_string(millis: int) -> str:
+    """`time` field: Java's Date.toString() shape, always in UTC."""
+    t = datetime.fromtimestamp(millis / 1000, timezone.utc)
+    return (f"{_DAYS[t.weekday()]} {_MONTHS[t.month - 1]} {t.day:02d} "
+            f"{t:%H:%M:%S} UTC {t.year}")
 
 
 class ItemError(ValueError):
@@ -49,7 +62,8 @@ def _load_object(plaintext: bytes) -> dict:
 
 @dataclass(frozen=True)
 class Location:
-    """One fix. `bat` is percent, `date` Unix milliseconds."""
+    """One fix. `bat` is percent, `date` Unix milliseconds. The string
+    `time` is derived from `date` on output and ignored on input."""
 
     lat: float
     lon: float
@@ -68,6 +82,7 @@ class Location:
             "provider": self.provider,
             "bat": self.bat,
             "date": self.date,
+            "time": java_date_string(self.date),
         }
         for key in _OPTIONAL_LOCATION_FIELDS:
             value = getattr(self, key)

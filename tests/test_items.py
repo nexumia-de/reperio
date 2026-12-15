@@ -14,14 +14,14 @@ def test_location_field_names_and_round_trip():
     raw = loc.to_json()
     assert set(json.loads(raw)) == {
         "lat", "lon", "accuracy", "altitude", "heading", "speed",
-        "provider", "bat", "date",
+        "provider", "bat", "date", "time",
     }
     assert items.Location.from_json(raw) == loc
 
 
 def test_location_optional_fields_omitted():
     loc = items.Location(lat=1.0, lon=2.0, provider="fused", bat=5, date=1)
-    assert set(json.loads(loc.to_json())) == {"lat", "lon", "provider", "bat", "date"}
+    assert set(json.loads(loc.to_json())) == {"lat", "lon", "provider", "bat", "date", "time"}
     assert items.Location.from_json(loc.to_json()) == loc
 
 
@@ -75,3 +75,11 @@ def test_command_rejects_empty(bad):
 def test_command_rejects_non_utf8():
     with pytest.raises(items.ItemError):
         items.parse_command(b"\xff\xfe")
+
+
+def test_location_time_string():
+    loc = items.Location(lat=1.0, lon=2.0, provider="gps", bat=5,
+                         date=1765800000000)
+    assert json.loads(loc.to_json())["time"] == "Mon Dec 15 12:00:00 UTC 2025"
+    with_time = b'{"lat":1,"lon":2,"provider":"gps","bat":5,"date":1,"time":"x"}'
+    assert items.Location.from_json(with_time).date == 1
