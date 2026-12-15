@@ -218,7 +218,7 @@ def test_status_codes_become_typed_errors(fake, status, cls):
     fake.answer(status, b"secret-token-in-body")
     with pytest.raises(cls) as caught:
         fake.api.login("alice", "h", 60)
-    assert caught.value.status == status or status == 502
+    assert caught.value.status == status
     assert "secret" not in str(caught.value)
 
 
@@ -242,3 +242,21 @@ def test_all_errors_share_the_base_class():
                 errors.Forbidden, errors.NotFound, errors.Locked,
                 errors.ServerFailure):
         assert issubclass(cls, errors.ApiError)
+
+
+def test_transport_that_returns_an_error_status_instead_of_raising():
+    class Plain:
+        def request(self, *args, **kwargs):
+            return Response(423, b"locked")
+
+    with pytest.raises(errors.Locked):
+        fmd_api.Api("http://x", Plain()).version()
+
+
+def test_a_bug_in_the_transport_is_not_hidden():
+    class Broken:
+        def request(self, *args, **kwargs):
+            raise TypeError("bug")
+
+    with pytest.raises(TypeError):
+        fmd_api.Api("http://x", Broken()).version()

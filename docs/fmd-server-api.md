@@ -4,7 +4,7 @@ title: FMD Server REST API v2
 description: The HTTP API of FMD Server that a device client or controller uses - endpoints, JSON bodies, status codes, sessions, lockout, limits, server messages and the push wake-up.
 resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/master/backend/openapi-v2.yaml
 tags: [fmd, api, rest]
-generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/2.1.347, at: 2026-12-15T18:00:00Z }
 sources:
   - id: openapi
     resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/backend/openapi-v2.yaml
