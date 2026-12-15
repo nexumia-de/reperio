@@ -1,0 +1,70 @@
+{
+  "source": {
+    "repository": "https://gitlab.com/fmd-foss/fmd-server",
+    "commit": "294e4953b96835f48092fd0a717b4199fcced07a",
+    "files": [
+      "web/src/lib/crypto.ts",
+      "web/src/lib/cryptov2.ts"
+    ],
+    "opened": "c_master and every item of fmd-v2-android.json"
+  },
+  "username": "7265706572696f2d766563746f72",
+  "passphrase": "636f727265637420686f727365206261747465727920737461706c6520c3a4c39fe282ac",
+  "salt": "000102030405060708090a0b0c0d0e0f",
+  "k_pwk": "f969887a5255337a42a9f43adaceb3d002c9a4ec4c4a68858ce0d2c6374b0ffa",
+  "k_auth": "1eae722c81d2afd162404db6b816566b73c46585af55b67f1d2d8870a7d87d9d",
+  "c_master": "3bc9dd961480c43ec2f40ab4027360cc3ac05a4cd6abe4e7dc61a014866e500bcd7e01d92cbf53b786cb9e990d901378544f41d2c033a96656a8713e",
+  "fingerprint": "00e988677eecf94c0bb9233371c7c0d6f4db8ebdcdecb7c5ebaa666f17249227",
+  "items": [
+    {
+      "type": "command",
+      "id": "18a5c5802374ff0b4f271551e2b7d70d",
+      "time_ms": 1765800000000,
+      "data": "6c6f63617465",
+      "dek": "4c3f4ebbbb8323d370c897f43527b5a58d37a5a943d03437d23d34692431bce0",
+      "iv_dek": "51aba2968bf1a1152e1699d4",
+      "iv_data": "ca2456dbb0319638fa8703b4",
+      "ciphertext": "51aba2968bf1a1152e1699d45ddb11f156672f670a74d70bf7f39aa6340648da956e7ae93c071f70733d970d7962582c44ddf6b8b31af2360d37f607ca2456dbb0319638fa8703b47a9ea49924df15ae11aa69482b27d477003e43717af1"
+    },
+    {
+      "type": "command",
+      "id": "821bf693590aeea85cce4345a05cb091",
+      "time_ms": 1765800001000,
+      "data": "72696e67203330",
+      "dek": "6d64422e584642aa6b9f560228f234cf8805a40ca0e903f113f93929c90d76cd",
+      "iv_dek": "0b574a8e1b045c1670c85189",
+      "iv_data": "d55302fa45cdb41dba18bed0",
+      "ciphertext": "0b574a8e1b045c1670c85189d4ca6dec7dd6db0b0f84ec4fac940e249677b668683fb85ee1e527a3f8742fcd3edb828f9670ac7b88fe9cf0211b90a3d55302fa45cdb41dba18bed017f8d9e5d840df50f6458c2b405899836ba2bdf83fe186"
+    },
+    {
+      "type": "location",
+      "id": "390db650e6a9624388d87d07c84e530e",
+      "time_ms": 1765800002000,
+      "data": "7b226c6174223a35322e3532303030382c226c6f6e223a31332e3430343935342c2270726f7669646572223a22677073222c22626174223a35372c2264617465223a313736353830303030303030307d",
+      "dek": "fccec2940e5a41050c8b3f64412f277a866daebeaa4255a2295db42c3f16ee81",
+      "iv_dek": "9b846ee623c703d63f32e52e",
+      "iv_data": "9564c4ea6d10aec7f3533efd",
+      "ciphertext": "9b846ee623c703d63f32e52e20df8dbd7ead7f661981fd9ce98735f46e0d83cb8a3850a481b5caefb4bbc4f19a9f6ed1a7a364389f623bc52ea77dd09564c4ea6d10aec7f3533efd730071e7c7407924a5926870e6673d62890c81390c6a59583ade3adf0dc702e7df0dca930bfc5689fdd0db01eda9c77180b8102009ccde761c6f1c84e3e64a1a0a9acc35138eb505a791c568a7a02c283c6e0da0f26bdd2fcc589e338180b074"
+    },
+    {
+      "type": "picture",
+      "id": "eeab56d98208276896be98dd73712893",
+      "time_ms": 1765800003000,
+      "data": "89504e470d0a1a0a00ff80fe7f",
+      "dek": "34c475b117e034594c1438f4aa02f22e890c1e6cf2c39999e368d0278fdafb5d",
+      "iv_dek": "d81d40767bbb14ab15e444c5",
+      "iv_data": "8c73f3a254081811ca0e9840",
+      "ciphertext": "d81d40767bbb14ab15e444c51300ca45f13d532049e3811ac35c1fa3c2391b08686157a074378dd30123bc9ab8f73ff94915308a72f2104f6cca19468c73f3a254081811ca0e9840568c07e3661e267d0b4a5408ff6b5cd14415f9c14be72ef99f23df4913"
+    },
+    {
+      "type": "command",
+      "id": "44b1021d51c87eb559e65118f7b894f4",
+      "time_ms": 1765800004000,
+      "data": "",
+      "dek": "ee0a8e4c42db50159330133273f3431494ce8a68fe559b37bab6bc8a62cccffa",
+      "iv_dek": "8c9dd068ef692222bb34079b",
+      "iv_data": "1fa8f4359a5ccf22d942ae3c",
+      "ciphertext": "8c9dd068ef692222bb34079b43a35f80e31c6954b361f3e27df35ea8fa610208d911a1b589ded062cb43b14f39b996bd4bcd3965bb5a93b0261edd421fa8f4359a5ccf22d942ae3c55cb18bf5184232a64018c8907157647"
+    }
+  ]
+}

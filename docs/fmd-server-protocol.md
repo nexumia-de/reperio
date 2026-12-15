@@ -16,6 +16,8 @@ sources:
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/utils/CypherUtils.java
   - id: repo
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/net/FmdServerApiV2Repository.kt
+  - id: webv2
+    resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/web/src/lib/cryptov2.ts
 ---
 
 # Summary
@@ -151,6 +153,39 @@ whenever the token expired, so the passphrase itself is never stored.
 Reperio keeps the same two keys in the keyring
 ([architecture](architecture.md#secrets)).
 
+# Verified against upstream
+
+Checked on 2026-12-15 by running upstream's own code, FMD Android and
+the web client[^webv2], and comparing bytes with `reperio/fmd/crypto.py`
+([crypto test vectors](crypto-test-vectors.md)):
+
+| | Verified by |
+|---|---|
+| `K_pwk` (Argon2id parameters, input order, UTF-8) | both clients, bytes |
+| `K_auth` | both clients, bytes |
+| `K_pmk`, the three `K_type` | FMD Android, bytes; the web client through its ciphertexts |
+| `C_master` layout and AD, fingerprint | FMD Android made it; the web client and Reperio open it |
+| item layout, both AD strings, `t` as 8 bytes big endian | Reperio opens items of both clients and makes the same bytes from the same random values |
+
+The two upstream clients agree with each other in all of this. Not
+covered by vectors, because it needs a server: hex and Base64 on the
+wire, the subprotocols and replay protection.
+
+Reperio is stricter than upstream in three places, none of which
+changes a byte on the wire: a salt must be 16 bytes, `C_master` exactly
+60 bytes, and `t` between 0 and 2^63 - 1 (upstream's signed 64-bit
+range). Neither upstream client produces anything else. FMD Server
+itself does not check the salt's length, only that it is
+Base64[^apiv2]; an account registered by a third-party client with
+another salt size is valid for the server and refused by Reperio with
+a `ValueError`, which the account code must turn into a message for
+the user.
+
+A data key that decrypts correctly but is not 32 bytes long is treated
+like any other damaged item (`CryptoError`). A username or passphrase
+that is not valid Unicode makes Python raise `UnicodeEncodeError`,
+which holds the text; callers must not log or report it.
+
 # Not yet in the protocol
 
 An aPAKE (SRP, OPAQUE) instead of sending `K_auth`; several devices
@@ -160,4 +195,6 @@ per account; sharing between accounts[^paper].
 [^cryptov2]: `CryptoV2.kt`: context strings, HKDF, password hashing.
 [^ltk]: `LongTermKeys.kt`: master key, KEKs, `encryptDataBlob`, `decryptDataBlob`, fingerprint.
 [^cypher]: `CypherUtils.java`: Argon2 constants, `encryptWithAes` returns IV followed by the GCM output.
+[^webv2]: `web/src/lib/cryptov2.ts` and `crypto.ts` (`hashPasswordForLoginV2`) of fmd-server at `294e4953`: the same context strings, sizes and layouts as FMD Android.
+[^apiv2]: `backend/apiv2.go` of fmd-server at `294e4953`, `sanityCheckPasswordData`.
 [^repo]: `FmdServerApiV2Repository.kt`: login, register, token refresh, command handling; `utils/Utils.kt` for Base64 flags.
