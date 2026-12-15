@@ -40,9 +40,11 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/account.py` | register, login, token refresh, passphrase change, deletion: joins crypto and api; its errors are messages for the user |
 | `fmd/keys.py` | `K_master` and `K_pwk` in the keyring, behind `KeyStore`; takes any object with `store`, `lookup`, `clear` |
 | `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
+| `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
+| `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py`, later `unifiedpush.py` or `ntfy.py`; each only says "check now" |
-| `device/commands/` | one file per command: `available()` with a reason, `run(args)` |
+| `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/parser.py` | command line to command and arguments |
 | `ui/` | setup pages, state page, preferences |
 | `controller/` | later: device list, map, send command |
@@ -59,6 +61,71 @@ lists exactly that, because the web interface cannot show it
 unknown or unavailable command is deleted from the server and logged,
 never left to be retried forever.
 
+As built (`device/commands/__init__.py`): a command is any object with
+`available()` answering `(True, "")` or `(False, reason)`, cheap and
+not blocking, and `run(args)` answering a list of `items.Location` or
+`items.Picture` (or nothing); `args` is the tuple of
+`device/parser.py`. `Registry.register(name, command)` takes only names
+the parser knows, `status()` gives the state page its list. No command
+is registered yet: `locate` and `ring` are issue #13.
+
+# Device loop
+
+As built (`device/loop.py`, `device/wakeup/poll.py`); the wire side is
+in [protocol](fmd-server-protocol.md#replay-protection-for-commands).
+Nothing starts it yet: the application creates the `Loop` and the
+`Poller` once the setup page can make an account (issue #33).
+
+One cycle, `Loop.run_once()`:
+
+1. `GET /data/command`, sorted by time.
+2. Per item: a malformed one, one not newer than the last accepted
+   time and one that does not decrypt are deleted and not run.
+3. An item that decrypts is accepted: its time is written to
+   `device/state.py` (synced to disk) **before** anything runs, so a
+   crash costs that command and can never run it twice.
+4. The text is parsed and handed to the registered command. No command
+   of that name, `available()` saying no, a text that does not parse,
+   or `run` raising: logged, no answer.
+5. The command is deleted from the server, then its answers are
+   encrypted (`location`, `picture`) under the device's clock and
+   uploaded. The upload is tried even when the delete failed.
+
+Failures:
+
+- An error of the server or the network ends the cycle; the next one
+  sees what is left. A command that already ran is then refused by its
+  time and deleted. An answer whose upload failed is lost: the
+  controller sends the command again (nothing queues answers).
+- `Loop.check_now()` is what a wake-up calls. It turns `ApiError`,
+  `AccountError` and `OSError` into `wakeup.CheckFailed` and changes
+  nothing else: no key is dropped and nothing is deregistered, also not
+  on `Forbidden`, which a passphrase change in another thread can cause
+  (issue #29). After `Forbidden` or `Locked` it asks for a wait of 11
+  minutes, longer than the server's lock (`DURATION_LOCKED_SECS`, 10
+  minutes, `user/access.go` at `294e4953`), so that a device with an
+  outdated `K_pwk` never keeps the account locked for its owner.
+- One cycle runs at a time, under `Loop.lock`. Until issue #29 is
+  closed, the code that changes the passphrase, logs out or deletes the
+  account takes the same lock for that call, so no cycle runs beside
+  it. Inside a cycle `Account.call` is used from one thread only.
+- Server messages (`GET /messages`) are not read by the loop; that and
+  starting the loop are issue #33.
+
+Logs hold item ids, the names of FMD's commands, the reason a command
+is unavailable and exception types. A command text that does not parse
+is not logged at all (it may be a mistyped secret); arguments, answers
+and exception messages never are.
+
+`Poller` (`device/wakeup/poll.py`) checks at once and then every 300
+seconds. After a failed check it waits twice the interval, doubling per
+failure in a row up to 6 times the interval (30 minutes), and never
+less than the failure asked for; the first success returns to the
+interval. An unexpected exception is logged by type and waits the
+maximum. `Poller.run(stop)` blocks in a thread of its own on a
+`threading.Event`; it uses no GLib, and since a cycle blocks (HTTP,
+later a GPS fix) it needs that thread anyway.
+
 # Secrets
 
 | Secret | Where |
@@ -66,7 +133,7 @@ never left to be retried forever.
 | `K_master`, `K_pwk` | Secret Service through `phosh_toolkit.keyring` |
 | access token | memory; fetched again with `K_pwk` |
 | passphrase | never stored |
-| last accepted command time | settings file; losing it weakens replay protection ([protocol](fmd-server-protocol.md#replay-protection-for-commands)) |
+| last accepted command time | settings file (`device/state.py`: JSON, mode 0600, the caller gives the path); losing it weakens replay protection ([protocol](fmd-server-protocol.md#replay-protection-for-commands)) |
 
 A locked keyring after boot would stop the device client before the
 first unlock of the phone; to verify how the keyring behaves on Phosh
@@ -149,6 +216,16 @@ replaced after revocation, passphrase change, delete) against the fake
 and, with the marker `server`, against the container, so the same
 steps show that fake and server agree. `tests/transport.py` is the
 urllib transport both use.
+
+The device loop has unit tests on fakes (`tests/loop_fakes.py`:
+account, API, state and a command in memory) and
+`tests/test_loop_server.py` against the container: the device
+registers, a second login to the same account (what the web client is)
+posts an encrypted `locate`, one cycle runs a test-only command that
+answers a fixed location, the controller downloads and decrypts it;
+the same item posted again and a command with an older time are
+deleted and not run. The controller's side exists only in
+`loop_fakes.py`, as far as that test needs it.
 
 # Order of work
 

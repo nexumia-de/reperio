@@ -36,6 +36,8 @@ _CHOICES = {
     "help": (),
 }
 _KNOWN = set(_CHOICES) | {"locate", "ring", "lock", "camera", "delete"}
+# Every command name `parse` accepts.
+NAMES = frozenset(_KNOWN)
 
 
 def tokenize(line: str) -> tuple:

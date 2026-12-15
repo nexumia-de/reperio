@@ -153,7 +153,26 @@ server could run again; accepted upstream.
 
 A controller must therefore send commands with its real clock. A
 controller whose clock is behind the device's last accepted command is
-silently ignored.
+silently ignored. The web client seals the command text as one
+`command` item with `Date.now()` as `t` and posts it to
+`/data/command`[^webapi].
+
+FMD Android checks in this order: id length, `t` against the stored
+time, decryption; it stores the new time as soon as the command
+decrypted, before it is parsed or run. It never deletes a command it
+accepted: that item stays on the server until the next download, where
+it is "not increasing" and deleted[^repo].
+
+Reperio (`reperio/device/loop.py`) does the same checks in the same
+order and differs in two places, neither visible to another client: an
+accepted command is deleted right after it ran instead of at the next
+download, and the time is synced to disk before the command runs.
+`t` of an item that does not decrypt is never stored, so the server
+cannot move the counter with a made-up time. Two commands with the same
+`t` run once. Verified against FMD Server 0.17.1
+(`tests/test_loop_server.py`): hex ids and Base64 as sent, a command of
+a second login is run once, the same item posted again and an older one
+are deleted unrun, and the controller opens the uploaded location.
 
 # What a client keeps
 
@@ -179,7 +198,9 @@ the web client[^webv2], and comparing bytes with `reperio/fmd/crypto.py`
 
 The two upstream clients agree with each other in all of this. Not
 covered by vectors, because it needs a server: hex and Base64 on the
-wire, the subprotocols and replay protection.
+wire, the subprotocols and replay protection; the account tests and
+the device loop's test against the container cover those
+([replay protection](#replay-protection-for-commands)).
 
 Reperio is stricter than upstream in three places, none of which
 changes a byte on the wire: a salt must be 16 bytes, `C_master` exactly
@@ -215,5 +236,6 @@ per account; sharing between accounts[^paper].
 [^ltk]: `LongTermKeys.kt`: master key, KEKs, `encryptDataBlob`, `decryptDataBlob`, fingerprint.
 [^cypher]: `CypherUtils.java`: Argon2 constants, `encryptWithAes` returns IV followed by the GCM output.
 [^webv2]: `web/src/lib/cryptov2.ts` and `crypto.ts` (`hashPasswordForLoginV2`) of fmd-server at `294e4953`: the same context strings, sizes and layouts as FMD Android.
+[^webapi]: `web/src/lib/apiv2.ts` (`sendCommand`, `getLocations`) and `cryptov2.ts` (`encryptDataV2`) of fmd-server at `294e4953`.
 [^apiv2]: `backend/apiv2.go` of fmd-server at `294e4953`, `sanityCheckPasswordData`.
 [^repo]: `FmdServerApiV2Repository.kt`: login, register, token refresh, command handling; `utils/Utils.kt` for Base64 flags.
