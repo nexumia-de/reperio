@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 nexumia-de
+# SPDX-FileCopyrightText: 2026 suitably
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Makes the protocol v2 test vectors by running upstream's own code.

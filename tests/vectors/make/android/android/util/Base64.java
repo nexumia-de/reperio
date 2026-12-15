@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 nexumia-de
+// SPDX-FileCopyrightText: 2026 suitably
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package android.util;

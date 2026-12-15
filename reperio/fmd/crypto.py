@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 nexumia-de
+# SPDX-FileCopyrightText: 2026 suitably
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """FMD Server Protocol v2: key schedule and encryption of data items.
@@ -13,7 +13,10 @@ comments are
            app/src/main/java/de/nulide/findmydevice/
 - web:     fmd-foss/fmd-server at 294e4953, below web/src/lib/
 
-Errors never carry keys, passphrases or plaintext.
+Errors raised here never carry keys, passphrases or plaintext. A username
+or passphrase that is not valid Unicode (a lone surrogate) makes Python
+raise UnicodeEncodeError, whose `object` holds the text: callers must not
+log or report that exception.
 """
 
 import hashlib
@@ -225,4 +228,7 @@ def open_item(username: str, kek: bytes, item: SealedItem) -> bytes:
         raise CryptoError("the item has an unknown type")
     suffix = _ad_suffix(username, item.item_type, item.item_id, item.time_ms)
     dek = _open(kek, item.ciphertext[:SEALED_KEY_SIZE], _CTX_DEK + suffix)
+    if len(dek) != KEY_SIZE:
+        # Authentic but not a key: only a holder of the KEK can make this.
+        raise CryptoError("the item holds a data key of the wrong size")
     return _open(dek, item.ciphertext[SEALED_KEY_SIZE:], _CTX_DATA + suffix)

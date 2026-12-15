@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Find My Device
+Comment=Find, ring and lock a lost phone
+Exec=reperio
+Icon=de.nexumia.Reperio
+Terminal=false
+Categories=GTK;Utility;
+Keywords=find;locate;lost;phone;fmd;ring;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

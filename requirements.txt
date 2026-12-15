@@ -1,1 +1,6 @@
+# Runtime dependencies outside the GNOME runtime, as the Flatpak manifest
+# bundles them (docs/dependencies.md). cffi and pycparser come with
+# cryptography.
 cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12

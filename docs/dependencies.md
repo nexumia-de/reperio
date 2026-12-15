@@ -8,37 +8,38 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 
 # Added
 
-None.
-
-# Needed by the protocol
-
-[Protoco# Added
-
-Pinned in `requirements.txt`. Licences read from the files in the
-wheels on 2026-12-15.
-
-| Component | Version | Licence | For |
+| Module | Version | Licence | Use |
 |---|---|---|---|
-| `cryptography` | 51.0.1 | Apache-2.0 OR BSD-3-Clause (`LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD`) | Argon2id, HKDF-SHA256 and AES-256-GCM in `reperio/fmd/crypto.py` ([protocol](fmd-server-protocol.md#primitives)) |
-| `cffi` | 2.1.1 | MIT-0 | required by `cryptography` on CPython |
-| `pycparser` | 3.12 | BSD-3-Clause | required by `cffi` |
+| `phosh-toolkit` | v0.9.1 (`7dc37483`) | GPL-3.0-or-later (its `LICENSE`) | `feedback` (Report a Problem) and `release_notes` in the skeleton; more modules as they are used. Pinned by tag and commit in the Flatpak manifest and in `.github/workflows/ci.yml`; its own dependencies (libsoup, libsecret) come with the GNOME runtime. |
+| `python3-cryptography` (`cryptography`) | 51.0.1 | Apache-2.0 OR BSD-3-Clause (`LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD` in the wheel) | Argon2id, HKDF-SHA256 and AES-256-GCM in `reperio/fmd/crypto.py` ([protocol](fmd-server-protocol.md#primitives)). Binary `cp311-abi3` `manylinux_2_28` wheel from PyPI, one per architecture; updates through `x-checker-data` (PyPI JSON) and Dependabot (`requirements.txt`). Bundles OpenSSL (Apache-2.0; the wheel reports 4.1.1) and its Rust crates, linked statically; their source is in the sdist `cryptography-51.0.1.tar.gz` on PyPI (`Cargo.lock`) and at openssl.org. |
+| `python3-cffi` (`cffi`) | 2.1.1 | MIT-0 (wheel metadata; `LICENSE`) | required by `cryptography` on CPython. Built from the PyPI sdist against the runtime's libffi; bundles nothing. |
+| `python3-pycparser` (`pycparser`) | 3.12 | BSD-3-Clause (`LICENSE`) | required by `cffi`. Pure-Python wheel from PyPI. |
+| `pytest` (development and CI only, not shipped) | 9.2.0, `requirements-dev.txt` | MIT (its `LICENSE` file) | the test runner; installed by pip into a venv in the CI job `test`; updated by Dependabot (`pip`). |
 
-All are compatible with GPL-3.0-or-later. The PyPI wheels of
-`cryptography` contain OpenSSL (Apache-2.0), linked statically; the
-wheel used here reports OpenSSL 4.1.1. Argon2id in `cryptography`
+Runtime: `org.gnome.Platform` 51 (GTK 4, libadwaita, PyGObject).
+
+# Cryptography
+
+Licences were read from the files in the wheels on 2026-12-15; all are
+compatible with GPL-3.0-or-later. The three versions are pinned in
+`requirements.txt` (tests, Dependabot) and in the Flatpak manifest
+(`x-checker-data`); keep both in step. Argon2id in `cryptography`
 needs OpenSSL 3.2 or newer.
 
-`cryptography` was chosen because it covers all three primitives in
-one maintained package, with wheels for x86_64 and aarch64, so the
-Flatpak needs no Rust toolchain if it installs the wheels. `argon2-cffi`,
-PyNaCl and a GnuTLS binding would each cover only part and were not
-looked at further.
+`cryptography` was chosen because it covers all three primitives of
+[protocol v2](fmd-server-protocol.md#primitives) in one maintained
+package with wheels for x86_64 and aarch64. `argon2-cffi`, PyNaCl and
+a GnuTLS binding would each cover only part and were not looked at
+further.
 
-Open: the Flatpak module (wheels for both architectures with
-`x-checker-data`, licence texts installed) comes with the manifest;
-and the time and the 128 MiB of Argon2id inside the sandbox on the
-phone are not measured yet. On the development machine `K_pwk` takes
-about 0.1 s.
+Open:
+
+- The wheel is a prebuilt binary, which Flathub does not accept;
+  building it from source needs a Rust toolchain and its crates
+  (issue #23).
+- The time and the 128 MiB of Argon2id inside the sandbox on the phone
+  are not measured. On the development machine `K_pwk` takes about
+  0.1 s.
 
 # Only for making test vectors
 
@@ -51,7 +52,9 @@ upstream's code ([crypto test vectors](crypto-test-vectors.md)).
 | Bouncy Castle `bcprov-jdk18on` | 1.86 | MIT (Bouncy Castle Licence) |
 | `@noble/hashes` | 2.4.0 | MIT |
 
-, `keyring`, `http`, `tasks`,
+# From phosh-toolkit
+
+Planned: `settings`, `style`, `keyring`, `http`, `tasks`,
 `feedback`, `release_notes`, and `location` with
 `flatpak/libshumate.yml` for the controller's map. Add Reperio to
 [Used by](../../phosh-toolkit/docs/shared-connection.md#used-by) with

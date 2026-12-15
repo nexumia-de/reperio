@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 nexumia-de
+# SPDX-FileCopyrightText: 2026 suitably
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Protocol v2 cryptography against vectors made by upstream's own code.
@@ -247,6 +247,27 @@ def test_swapped_parts_fail():
     mixed = ITEM.ciphertext[:60] + other.ciphertext[60:]
     with pytest.raises(crypto.CryptoError):
         crypto.open_item(USERNAME, kek("command"), replace(ITEM, ciphertext=mixed))
+
+
+@pytest.mark.parametrize("size", [0, 16, 31, 33])
+def test_authentic_data_key_of_wrong_size_fails(size):
+    # Someone with the KEK seals a data key that is not 32 bytes long.
+    suffix = (
+        b"command"
+        + hashlib.sha256(USERNAME.encode()).digest()
+        + ITEM.item_id
+        + ITEM.time_ms.to_bytes(8, "big")
+    )
+    iv = bytes(crypto.IV_SIZE)
+    key_part = iv + AESGCM(kek("command")).encrypt(iv, bytes(size), b"fmd_v2_dek_" + suffix)
+    data_part = ITEM.ciphertext[crypto.SEALED_KEY_SIZE :]
+    with pytest.raises(crypto.CryptoError):
+        crypto.open_item(USERNAME, kek("command"), replace(ITEM, ciphertext=key_part + data_part))
+
+
+def test_text_that_is_not_unicode_is_refused():
+    with pytest.raises(UnicodeEncodeError):
+        crypto.password_key(USERNAME, "\ud800", SALT)
 
 
 # Wrong use and what errors say

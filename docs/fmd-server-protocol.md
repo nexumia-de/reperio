@@ -174,7 +174,17 @@ wire, the subprotocols and replay protection.
 Reperio is stricter than upstream in three places, none of which
 changes a byte on the wire: a salt must be 16 bytes, `C_master` exactly
 60 bytes, and `t` between 0 and 2^63 - 1 (upstream's signed 64-bit
-range).
+range). Neither upstream client produces anything else. FMD Server
+itself does not check the salt's length, only that it is
+Base64[^apiv2]; an account registered by a third-party client with
+another salt size is valid for the server and refused by Reperio with
+a `ValueError`, which the account code must turn into a message for
+the user.
+
+A data key that decrypts correctly but is not 32 bytes long is treated
+like any other damaged item (`CryptoError`). A username or passphrase
+that is not valid Unicode makes Python raise `UnicodeEncodeError`,
+which holds the text; callers must not log or report it.
 
 # Not yet in the protocol
 
@@ -186,4 +196,5 @@ per account; sharing between accounts[^paper].
 [^ltk]: `LongTermKeys.kt`: master key, KEKs, `encryptDataBlob`, `decryptDataBlob`, fingerprint.
 [^cypher]: `CypherUtils.java`: Argon2 constants, `encryptWithAes` returns IV followed by the GCM output.
 [^webv2]: `web/src/lib/cryptov2.ts` and `crypto.ts` (`hashPasswordForLoginV2`) of fmd-server at `294e4953`: the same context strings, sizes and layouts as FMD Android.
+[^apiv2]: `backend/apiv2.go` of fmd-server at `294e4953`, `sanityCheckPasswordData`.
 [^repo]: `FmdServerApiV2Repository.kt`: login, register, token refresh, command handling; `utils/Utils.kt` for Base64 flags.

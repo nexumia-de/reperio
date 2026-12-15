@@ -125,7 +125,8 @@ upstream commits, and say so in [log.md](log.md).
 `tests/test_crypto.py`: the vectors above; round trips with real
 randomness; that a change of any single byte of `C_master` or of an
 item, a cut or lengthened ciphertext, another type, id, time, account
-or key, and parts swapped between two items all fail; that wrong sizes
+or key, parts swapped between two items and an authentic data key of
+the wrong size all fail; that wrong sizes
 are refused; and that no error message contains the key, passphrase or
 data that caused it.
 
