@@ -75,13 +75,15 @@ a UnifiedPush distributor app[^push]. Options on Linux:
 | B. Own ntfy subscription | Reperio makes a random topic on an ntfy server, uploads `https://<ntfy>/<topic>` as push URL and keeps a subscription open itself | no extra app | own long-lived connection; the server rewrites `/UP?` to `/message?` in the URL[^userrepo], so the URL form must be tested against ntfy |
 | C. Polling | `GET /data/command` every few minutes | always works, also keeps the account "active" on hosted servers | slow, costs battery and server load |
 
-Plan: C first (simple, shows the whole chain works), then **ntfy**:
-the phone already uses ntfy, so the wake-up goes through the same ntfy
-server instead of a second push service. Two ways, to be chosen when
-the ntfy app on the phone has been looked at: that app hands out
-UnifiedPush endpoints over D-Bus (option A with it as distributor, one
-connection for everything), or Reperio subscribes to its own topic on
-that server (option B). Polling stays as the safety net because the
+Plan: C first (simple, shows the whole chain works), then **option B
+with ntfy**. [Nuntius](https://github.com/nexumia-de/nuntius), the
+owner's ntfy app, already subscribes to an ntfy server (default
+`ntfy.sh`) on the phone; Reperio subscribes to its own random topic on
+an ntfy server the same way and uploads that topic's address as push
+URL. Nuntius' subscription code is not copied: when Reperio needs it,
+it moves into `phosh_toolkit` and both apps use it
+([shared code](../../phosh-toolkit/docs/decisions/code-reuse.md)).
+The ntfy server is a setting with `ntfy.sh` as default. Polling stays as the safety net because the
 server sends each push once with a 10 s timeout.
 
 ## Suspend

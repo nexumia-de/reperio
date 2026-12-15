@@ -26,8 +26,9 @@ against which server and how the phone is reached
 - **Backend**: FMD Server, unchanged. The app has no default server
   and suggests none; the user enters the address. Tests use a local
   FMD Server, never the hosted instances.
-- **Wake-up**: polling first; then through ntfy, which the phone
-  already uses, instead of a second push service
+- **Wake-up**: polling first; then an own topic on an ntfy server
+  (default `ntfy.sh`), with the subscription code Nuntius already has,
+  shared through phosh-toolkit
   ([options](../linux-mapping.md#wake-up)).
 - **SMS transport**: early, right after locate and ring work over the
   server.
