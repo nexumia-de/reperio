@@ -67,7 +67,7 @@ PushUrl           { url }
 PasswordRequest   { newSalt64, newPasswordHash64, newEncMasterKey64 }
 PasswordResponse  { accessToken }
 Data              { items: [ { clientItemIdHex, unixMillis, ciphertext64 } ] }
-Messages          { items: [ { uuid, unixMillis, code, text } ] }
+Messages          { messages: [ { uuid, unixMillis, code, text } ] }
 ```
 
 - `passwordHash64` is `K_auth`, not a hash of it.
@@ -115,7 +115,12 @@ not retry on 423[^downloader].
 
 # Server messages
 
-Plain (not encrypted) notes from the server to the clients:
+Plain (not encrypted) notes from the server to the clients. The list
+is wrapped as `{"messages": [...]}`, not `items` like the data calls:
+`messageResponse` with `json:"messages"` in `apiv2.go`[^apiv2] and
+`MessagesResponse(val messages: List<ServerMessage>)` with
+`ServerMessage(uuid: String, unixMillis: Long, code: Int, text: String)`
+in fmd-android `39b8e003`[^msgmodel].
 
 | `code` | Meaning | `text` |
 |---|---|---|
@@ -184,3 +189,4 @@ described here on purpose ([overview](overview.md#out-of-scope)).
 [^userrepo]: `user_repository.go`: `IsUsernameValid`, `AddDataV2`, `PushUser`, `UpdateUserPasswordV2`, `DeleteUser`.
 [^config]: `config.example.yml`.
 [^downloader]: `ServerCommandDownloader.kt`.
+[^msgmodel]: `net/model/MessagesResponse.kt` and `ServerMessage.kt` at fmd-android `39b8e003`; the server side is `apiv2.go:441-443` at fmd-server `294e4953`.
