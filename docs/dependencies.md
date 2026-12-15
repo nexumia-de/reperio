@@ -12,6 +12,7 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 |---|---|---|---|
 | `phosh-toolkit` | v0.9.1 (`7dc37483`) | GPL-3.0-or-later (its `LICENSE`) | `feedback` (Report a Problem) and `release_notes` in the skeleton; more modules as they are used. Pinned by tag and commit in the Flatpak manifest and in `.github/workflows/ci.yml`; its own dependencies (libsoup, libsecret) come with the GNOME runtime. |
 | `pytest` (development and CI only, not shipped) | 9.2.0, `requirements-dev.txt` | MIT (its `LICENSE` file) | the test runner; installed by pip into a venv in the CI job `test`; updated by Dependabot (`pip`). |
+| `registry.gitlab.com/fmd-foss/fmd-server` (CI and tests only, not shipped, not linked) | 0.17.1, digest `sha256:0946db63...` in `tests/fmd-server/Dockerfile` | GPL-3.0 (`LICENSE` at fmd-server `294e4953`) | the local server of the integration tests; run as a separate process, so its licence does not touch Reperio's code; updated by Dependabot (`docker`). |
 
 Runtime: `org.gnome.Platform` 51 (GTK 4, libadwaita, PyGObject).
 
