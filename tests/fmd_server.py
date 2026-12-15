@@ -54,7 +54,8 @@ def _wait_for_version(base_url: str) -> None:
                 if reply.status == 200:
                     return
         except (urllib.error.URLError, OSError):
-            time.sleep(0.5)
+            pass
+        time.sleep(0.5)
     raise RuntimeError(f"FMD Server did not answer {VERSION_PATH} in {START_TIMEOUT} s")
 
 
@@ -70,7 +71,12 @@ def fmd_server():
     container = None
     try:
         container = _docker(
-            "run", "-d", "--rm", "-p", f"127.0.0.1::{CONTAINER_PORT}", image_reference()
+            "run", "-d", "--rm",
+            # The default MetricsAddrPort is [::1]:9100 and the server exits
+            # where the container has no IPv6. Viper maps the key through the
+            # prefix "fmd" (fmd-server 294e4953, config/config.go:37,77,94).
+            "-e", "FMD_METRICSADDRPORT=127.0.0.1:9100",
+            "-p", f"127.0.0.1::{CONTAINER_PORT}", image_reference()
         )
         port = _docker("port", container, f"{CONTAINER_PORT}/tcp").splitlines()[0]
         base_url = f"http://127.0.0.1:{port.rsplit(':', 1)[1]}"

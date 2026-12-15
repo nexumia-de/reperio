@@ -82,6 +82,7 @@ modules:
         site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app"}))')"
         mkdir -p "$site"
         cp -r maturin "$site/"
+      - install -Dm644 license-mit license-apache -t ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-maturin
     sources:
       - type: archive
         url: https://files.pythonhosted.org/packages/bd/71/eb078174335ff30bde1be2ad54fb6256db4b160eb3efa81163fa30f8c814/maturin-1.16.0.tar.gz
@@ -108,6 +109,16 @@ modules:
         PYTHONPATH="$site" python3 -c 'from cryptography.hazmat.primitives.kdf.argon2 import Argon2id; Argon2id(salt=bytes(16), length=32, iterations=1, lanes=1, memory_cost=8).derive(b"x")'
       - install -d ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}
       - cp -r ${FLATPAK_DEST}/lib/python3*/site-packages/cryptography-*.dist-info/licenses ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-cryptography
+      # The crates are linked into the _rust extension: ship their licence texts.
+      - |
+        for d in cargo/vendor/*/; do
+          n="$(basename "$d")"
+          for f in "$d"[Ll][Ii][Cc][Ee][Nn][SsCc][Ee]* "$d"[Cc][Oo][Pp][Yy][Ii][Nn][Gg]* "$d"[Uu][Nn][Ll][Ii][Cc][Ee][Nn][Ss][Ee]*; do
+            if [ -f "$f" ]; then
+              install -Dm644 "$f" "${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/python3-cryptography/crates/$n/$(basename "$f")"
+            fi
+          done
+        done
     sources:
       - type: archive
         url: https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz

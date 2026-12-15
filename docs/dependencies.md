@@ -17,7 +17,7 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 | `python3-cffi` (`cffi`) | 2.1.1 | MIT-0 (wheel metadata; `LICENSE`) | required by `cryptography` on CPython. Built from the PyPI sdist against the runtime's libffi; bundles nothing. |
 | `python3-pycparser` (`pycparser`) | 3.12 | BSD-3-Clause (`LICENSE`) | required by `cffi`. Pure-Python wheel from PyPI. |
 | `pytest` (development and CI only, not shipped) | 9.2.0, `requirements-dev.txt` | MIT (its `LICENSE` file) | the test runner; installed by pip into a venv in the CI job `test`; updated by Dependabot (`pip`). |
-| `registry.gitlab.com/fmd-foss/fmd-server` (CI and tests only, not shipped, not linked) | 0.17.1, digest `sha256:0946db63...` in `tests/fmd-server/Dockerfile` | GPL-3.0 (`LICENSE` at fmd-server `294e4953`) | the local server of the integration tests; run as a separate process, so its licence does not touch Reperio's code; updated by Dependabot (`docker`). |
+| `registry.gitlab.com/fmd-foss/fmd-server` (CI and tests only, not shipped, not linked) | 0.17.1, digest `sha256:0946db63...` in `tests/fmd-server/Dockerfile` | GPL-3.0-or-later (`README.md:90` at fmd-server `294e4953`: "published under GPLv3-or-later") | the local server of the integration tests; run as a separate process, so its licence does not touch Reperio's code; updated by Dependabot (`docker`). |
 
 Runtime: `org.gnome.Platform` 51 (GTK 4, libadwaita, PyGObject).
 
@@ -61,7 +61,8 @@ Maturin is built with `cargo build --offline --no-default-features`; the
 binary and its Python shim (`maturin/` of the sdist, which only runs
 `maturin pep517 ...`) go to `/app`, and `cryptography` builds with
 `pip --no-build-isolation`, so pip fetches no build requirement. Both
-are in the manifest's `cleanup`. `cffi` and `pycparser` (also build
+are in the manifest's `cleanup`, but their licence texts stay (CI requires them from every module). The licence texts of the 33 crates linked into
+cryptography's `_rust` extension are installed under `python3-cryptography/crates/<crate>/`. `cffi` and `pycparser` (also build
 requirements of `cryptography`) are already modules.
 
 Update both when `x-checker-data` bumps an sdist: unpack it and run
