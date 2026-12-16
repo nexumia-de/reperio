@@ -68,8 +68,9 @@ not blocking, and `run(args)` answering a list of `items.Location` or
 `items.Picture` (or nothing); `args` is the tuple of
 `device/parser.py`. `Registry.register(name, command)` takes only names
 the parser knows, `status()` gives the main page its list.
-`device/commands/defaults.py` registers `locate`, `ring` and `lock`
-on the services in `reperio/platform/` (D-Bus calls from the worker
+`device/commands/defaults.py` registers `locate`, `ring`, `lock`,
+`flash`, `ringermode`, `gps` and `bluetooth` (the last two through
+`device/commands/switch.py`) on the services in `reperio/platform/` (D-Bus calls from the worker
 thread, the location portal on the main loop); which mechanism each
 uses and what was checked on the phone is in
 [Linux mapping](linux-mapping.md#commands).

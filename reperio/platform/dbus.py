@@ -36,6 +36,18 @@ class Bus:
             return False
         return bool(reply[0])
 
+    def can_reach(self, name):
+        """Whether `name` is on the bus now or can be started by a call
+        (a D-Bus activatable service such as dconf)."""
+        if self.has_owner(name):
+            return True
+        try:
+            reply = self.call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                              "org.freedesktop.DBus", "ListActivatableNames")
+        except DBusUnavailable:
+            return False
+        return name in reply[0]
+
     def call(self, name, path, interface, method, args=None):
         """The reply unpacked to Python values (a tuple)."""
         try:
@@ -49,6 +61,11 @@ class Bus:
     def get_property(self, name, path, interface, prop):
         return self.call(name, path, "org.freedesktop.DBus.Properties", "Get",
                          GLib.Variant("(ss)", (interface, prop)))[0]
+
+    def set_property(self, name, path, interface, prop, value):
+        """`value` is a GLib.Variant of the property's type."""
+        self.call(name, path, "org.freedesktop.DBus.Properties", "Set",
+                  GLib.Variant("(ssv)", (interface, prop, value)))
 
 
 def session():

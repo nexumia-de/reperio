@@ -1,6 +1,6 @@
-""""Remote Commands" on the main page: Locate, Ring and Lock in task
-order, each with an icon and what it does; Locate and Ring have a Test
-button. A command this phone cannot run shows a warning icon and a
+""""Remote Commands" on the main page: Locate, Ring, Lock and the
+switches in task order, each with an icon and what it does; Locate,
+Ring and Flash have a Test button. A command this phone cannot run shows a warning icon and a
 plain sentence; the technical reason goes to the log only
 (docs/design.md, "Main page")."""
 import logging
@@ -19,8 +19,16 @@ COMMANDS = {
                "Shows where this phone is"),
     "ring": ("Ring", "audio-volume-high-symbolic", "Rings at full volume"),
     "lock": ("Lock", "system-lock-screen-symbolic", "Locks the screen"),
+    "flash": ("Flash", "display-brightness-symbolic",
+              "Blinks the torch for 10 seconds"),
+    "ringermode": ("Sound Mode", "audio-volume-muted-symbolic",
+                   "Switches between sound, vibration and silent"),
+    "gps": ("Location Services", "location-services-active-symbolic",
+            "Turns location services on or off"),
+    "bluetooth": ("Bluetooth", "bluetooth-active-symbolic",
+                  "Turns Bluetooth on or off"),
 }
-TESTABLE = ("locate", "ring")
+TESTABLE = ("locate", "ring", "flash")
 
 
 class CommandsGroup(Adw.PreferencesGroup):
@@ -87,6 +95,8 @@ class CommandsGroup(Adw.PreferencesGroup):
                 accuracy = answers[0].accuracy if answers else None
                 self._toast("Location found" + (
                     f", accurate to {accuracy:.0f} m" if accuracy else ""))
+            elif name == "flash":
+                self._toast("The torch blinked")
             else:
                 self._toast(f"Ringing for {TEST_RING_SECONDS} seconds")
         tasks.run(lambda: list(command.run(args) or ()), done)

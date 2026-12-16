@@ -69,8 +69,9 @@ a Problem…** and **About Find My Device**. Top to bottom:
    rows **Web Address** (activatable, external-link icon, opens the
    server) and **Username** (selectable).
 4. **Remote Commands** (`ui/commands_group.py`): plain action rows in
-   task order Locate, Ring, Lock, each with an icon and what it does;
-   Locate and Ring have **Test**. A command that cannot run shows a
+   task order Locate, Ring, Lock, Flash, Sound Mode, Location
+   Services, Bluetooth, each with an icon and what it does; Locate,
+   Ring and Flash have **Test**. A command that cannot run shows a
    warning icon and "Not available on this system"; the technical
    reason goes to the log only.
 5. **Messages From the Server**, only when there are any: the message
