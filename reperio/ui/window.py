@@ -1,7 +1,8 @@
 """The main window: one Adw.NavigationView with the setup pages (welcome,
-account form) or, once set up, the ready page. Which one shows depends
+account form) or, once set up, the main page. Which one shows depends
 on the saved account (reperio.setup.config) and its keys in the keyring,
-read in a worker thread."""
+read in a worker thread. The window action `win.preferences` opens the
+preferences, where Sign Out is."""
 from gi.repository import Adw, Gio, Gtk
 
 from phosh_toolkit import tasks
@@ -10,14 +11,17 @@ from phosh_toolkit.widgets import loading_page
 from reperio import APP_NAME
 from reperio.client import Client
 from reperio.fmd.keys import KeyStore
+from reperio.setup import appearance as setup_appearance
 from reperio.setup import config as setup_config
 from reperio.ui.account_page import AccountPage
+from reperio.ui.preferences import PreferencesDialog
 from reperio.ui.ready import ReadyPage
 from reperio.ui.welcome import WelcomePage
 
 
 class Window(Adw.ApplicationWindow):
-    def __init__(self, app, store=None, keys=None, client=None):
+    def __init__(self, app, store=None, keys=None, client=None,
+                 appearance=None):
         super().__init__(application=app, title=APP_NAME)
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
@@ -25,6 +29,11 @@ class Window(Adw.ApplicationWindow):
         self._keys = keys or KeyStore()
         self._client = client or getattr(app, "client", None) or Client(
             self._store, self._keys)
+        self._appearance = appearance or setup_appearance.store()
+        preferences = Gio.SimpleAction.new("preferences", None)
+        preferences.connect("activate", lambda *_: self.show_preferences())
+        self.add_action(preferences)
+        self._preferences = None
         self._nav = Adw.NavigationView()
         self._toasts = Adw.ToastOverlay(child=self._nav)
         self.set_content(self._toasts)
@@ -34,6 +43,7 @@ class Window(Adw.ApplicationWindow):
 
     def _menu_button(self):
         menu = Gio.Menu()
+        menu.append("Preferences", "win.preferences")
         menu.append("Report a Problem…", "app.report-problem")
         menu.append("About Find My Device", "app.about")
         return Gtk.MenuButton(icon_name="open-menu-symbolic",
@@ -76,28 +86,41 @@ class Window(Adw.ApplicationWindow):
 
     def _show_ready(self, config):
         ready = ReadyPage(config, self._menu_button(), self._client)
-        ready.connect("log-out", self._confirm_log_out)
         ready.connect("toast", lambda _page, text: self._toasts.add_toast(
             Adw.Toast(title=text)))
         self._nav.replace([ready])
 
-    def _confirm_log_out(self, *_):
-        dialog = Adw.AlertDialog(
-            heading="Log Out?",
+    def show_preferences(self):
+        dialog = PreferencesDialog(self._appearance, self._client)
+        dialog.connect("sign-out", self._confirm_sign_out)
+        dialog.connect("closed", self._preferences_closed)
+        self._preferences = dialog
+        dialog.present(self)
+        return dialog
+
+    def _preferences_closed(self, dialog):
+        if self._preferences is dialog:
+            self._preferences = None
+
+    def _confirm_sign_out(self, dialog):
+        alert = Adw.AlertDialog(
+            heading="Sign Out?",
             body=("This phone can then no longer be found. The account "
                   "stays on the server."))
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("log-out", "Log Out")
-        dialog.set_response_appearance("log-out",
-                                       Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_close_response("cancel")
-        dialog.connect("response", self._log_out_response)
-        dialog.present(self)
+        alert.add_response("cancel", "Cancel")
+        alert.add_response("sign-out", "Sign Out")
+        alert.set_response_appearance("sign-out",
+                                      Adw.ResponseAppearance.DESTRUCTIVE)
+        alert.set_close_response("cancel")
+        alert.connect("response", self._sign_out_response)
+        alert.present(dialog)
 
-    def _log_out_response(self, _dialog, response):
-        if response == "log-out":
-            self._log_out()
+    def _sign_out_response(self, _alert, response):
+        if response == "sign-out":
+            self.sign_out()
 
-    def _log_out(self):
+    def sign_out(self):
+        if self._preferences is not None:
+            self._preferences.force_close()
         self._client.log_out()
         self._show_welcome()

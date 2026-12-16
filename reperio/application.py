@@ -11,12 +11,13 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from phosh_toolkit import feedback, release_notes  # noqa: E402
+from phosh_toolkit import feedback, release_notes, style  # noqa: E402
 
 from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
 from reperio.platform.ring_notice import RingNotice  # noqa: E402
+from reperio.setup import appearance  # noqa: E402
 from reperio.ui.style import load_css  # noqa: E402
 from reperio.ui.window import Window  # noqa: E402
 
@@ -74,6 +75,8 @@ class Application(Adw.Application):
     def do_startup(self):
         Adw.Application.do_startup(self)
         load_css()
+        style.apply(appearance.store().load().style)
+        self.set_accels_for_action("win.preferences", ["<Control>comma"])
         feedback.install(self, repo=REPO, app_name=APP_NAME, version=VERSION)
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._show_about)

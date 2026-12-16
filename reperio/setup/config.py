@@ -40,19 +40,19 @@ def normalize_server(text):
     refused: the access token would travel in clear text."""
     text = (text or "").strip()
     if not text:
-        raise InvalidServer("Enter the address of your FMD Server.")
+        raise InvalidServer("Enter the address of your FMD Server")
     if "://" not in text:
         text = "https://" + text
     try:
         parts = urlsplit(text)
         parts.port  # noqa: B018  raises ValueError for a bad port
     except ValueError:
-        raise InvalidServer("This is not a valid address.") from None
+        raise InvalidServer("This is not a valid address") from None
     if parts.scheme != "https":
-        raise InvalidServer("The address must start with https://.")
+        raise InvalidServer("The address must start with https://")
     if not parts.hostname or parts.query or parts.fragment \
             or parts.username or parts.password:
-        raise InvalidServer("This is not a valid address.")
+        raise InvalidServer("This is not a valid address")
     return text.rstrip("/")
 
 

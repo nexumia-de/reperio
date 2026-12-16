@@ -49,7 +49,7 @@ def test_log_in_errors(fake_fmd, kdf):
     run(fake_fmd, "carol", PASSPHRASE, True)
     with pytest.raises(errors.Forbidden) as e:
         run(fake_fmd, "carol", "wrong", False)
-    assert describe(e.value, False) == "Wrong passphrase."
+    assert describe(e.value, False) == "Wrong passphrase"
 
 
 def test_invalid_username_before_any_request(fake_fmd):

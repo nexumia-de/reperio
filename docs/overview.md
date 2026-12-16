@@ -71,8 +71,8 @@ Roadmap goal 1 and most of goal 2 are built: setup (create an account
 on the hosted server or log in), the device client running in the
 background from login (push through the phone's UnifiedPush
 distributor, polling every 5 minutes underneath), the commands `locate`,
-`ring` and `lock`, server messages and a state page with tests for
-locate and ring ([architecture](architecture.md),
+`ring` and `lock`, server messages and a main page that says whether
+the phone can be found, with tests for locate and ring ([architecture](architecture.md),
 [Linux mapping](linux-mapping.md)). Not built: `stats` (FMD Server has
 no item type for its text answer), SMS, the controller.
 

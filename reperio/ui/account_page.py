@@ -1,4 +1,4 @@
-"""The account form: create an account or log in, on the FMD team's
+"""The account form: create an account or sign in, on the FMD team's
 server or on the user's own. The work runs in a worker thread
 (reperio.setup.connect); success emits "done" with the config."""
 from gi.repository import Adw, GObject, Gtk, Pango
@@ -74,7 +74,7 @@ class AccountPage(Adw.NavigationPage):
             row.connect("entry-activated", lambda *_: self._submit())
         self._note = Gtk.Label(wrap=True, xalign=0, margin_top=12)
         self._note.add_css_class("caption")
-        self._note.add_css_class("dim-label")
+        self._note.add_css_class("dimmed")
         account.add(self._note)
         self._message = Gtk.Label(wrap=True, xalign=0, margin_top=6,
                                   visible=False, selectable=True,
@@ -84,8 +84,9 @@ class AccountPage(Adw.NavigationPage):
         account.add(self._message)
         page.add(account)
 
+        # Plain, not pill, in the bottom bar (phosh-toolkit
+        # docs/adaptive-libadwaita.md, rule 10).
         self._button = Gtk.Button(height_request=48)
-        self._button.add_css_class("pill")
         self._button.add_css_class("suggested-action")
         self._button.connect("clicked", lambda *_: self._submit())
         self._spinner = spinner()
@@ -111,12 +112,12 @@ class AccountPage(Adw.NavigationPage):
         create = self._creating()
         self._repeat.set_visible(create)
         self._token.set_visible(create and not self._hosted)
-        self._button.set_label("Create Account" if create else "Log In")
+        self._button.set_label("Create Account" if create else "Sign In")
         self._note.set_label(
             "Choose a username of letters, digits, \"-\" or \"_\". The "
             "passphrase encrypts your data and cannot be reset: keep it "
             "safe." if create else
-            "Log in with the username and passphrase of an account made "
+            "Sign in with the username and passphrase of an account made "
             "with FMD or Find My Device. This phone becomes its device.")
         self._clear_message()
 
@@ -133,11 +134,11 @@ class AccountPage(Adw.NavigationPage):
         username = self._username.get_text().strip()
         passphrase = self._passphrase.get_text()
         if not username:
-            return self._show("Enter a username.", self._username)
+            return self._show("Enter a username", self._username)
         if not passphrase:
-            return self._show("Enter a passphrase.", self._passphrase)
+            return self._show("Enter a passphrase", self._passphrase)
         if create and passphrase != self._repeat.get_text():
-            return self._show("The passphrases do not match.", self._repeat)
+            return self._show("The passphrases do not match", self._repeat)
         token = self._token.get_text().strip() if create else ""
         self._set_busy(True)
         config = AccountConfig(server=server, username=username)

@@ -1,9 +1,9 @@
 ---
 type: Design
 title: Reperio visual design
-description: Reperio's accent colour, its contrast, and the window of the skeleton; the rest follows the toolkit's design guideline.
+description: Reperio's accent colour, the setup pages, the main page (headline state, banners, commands) and the preferences; the rest follows the toolkit's design guideline.
 tags: [design, accent, ui]
-generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/2.1.347, at: 2026-12-16T19:30:00Z }
 ---
 
 # Accent colour
@@ -29,22 +29,85 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 
 # Setup
 
-- **Welcome** (`ui/welcome.py`): status page "Find This Phone"; bottom
-  bar with the pill **Create Free Account** (suggested-action, caption
-  "on server.fmd-foss.org, run by the FMD team") and the flat **Use
-  Own Server** ([decision](decisions/hosted-server-suggested.md)).
+- **Welcome** (`ui/welcome.py`): status page "Find This Phone"; the
+  header bar shows no title (the status page says it). Bottom bar with
+  **Create Free Account** (suggested-action, caption "on
+  server.fmd-foss.org, run by the FMD team") and the flat **Use Own
+  Server** ([decision](decisions/hosted-server-suggested.md)). Plain
+  buttons 48 px high, not `pill` ([adaptive rule 10](../../phosh-toolkit/docs/adaptive-libadwaita.md)).
 - **Account** (`ui/account_page.py`), pushed: linked toggle **New
   Account** / **Existing Account**; for the free account a group with
   the host, the policy summary and a **Usage Policy** link row; for an
   own server a **Server Address** row and, when creating, **Registration
-  Token (If Required)**. The action button sits in the bottom bar.
-  Errors show in a wrapping caption under the form with the row marked
-  `error` (phosh-toolkit's `FormMessage` is not in toolkit v0.9.1).
-- **Ready** (`ui/ready.py`): account and host, **Push** (combo row:
-  Automatic, each UnifiedPush distributor, Off; the subtitle says what
-  is used now, [wake-up](linux-mapping.md#push-setting)), **Log Out**. Log out
-  forgets the keys and the saved account; the account stays on the
-  server.
+  Token (If Required)**. The action button (**Create Account** or
+  **Sign In**) sits in the bottom bar. Errors show in a wrapping caption
+  under the form with the row marked `error` (phosh-toolkit's
+  `FormMessage` is not in toolkit v0.9.1); single-sentence messages
+  have no trailing period.
+
+# Main page
+
+`ui/ready.py`, after the toolkit's
+[page composition](../../phosh-toolkit/docs/design.md) rules. Header
+"Find My Device"; the main menu has **Preferences** (Ctrl+,), **Report
+a Problem…** and **About Find My Device**. Top to bottom:
+
+1. **Banners** (`AdwBanner`, only for lasting problems): "The server
+   could not be reached" with **Try Again** (checks at once), and "Will
+   not start after a restart" when the autostart entry is missing.
+2. **Headline** (`ui/hero.py`): icon, `title-1`, one `dimmed` line,
+   style classes only.
+
+   | State | Icon | Heading | Line |
+   |---|---|---|---|
+   | connected | location, `accent` | This Phone Can Be Found | Last contact just now / 5 minutes ago / at 14:03 / on 16 Dec |
+   | starting | location, `dimmed` | Connecting… | – |
+   | failing | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the server can be reached again |
+
+3. **When It Is Lost**, described "Open the web address on another
+   device and sign in with your username and passphrase": `.property`
+   rows **Web Address** (activatable, external-link icon, opens the
+   server) and **Username** (selectable).
+4. **Remote Commands** (`ui/commands_group.py`): plain action rows in
+   task order Locate, Ring, Lock, each with an icon and what it does;
+   Locate and Ring have **Test**. A command that cannot run shows a
+   warning icon and "Not available on this system"; the technical
+   reason goes to the log only.
+5. **Messages From the Server**, only when there are any: the message
+   as title, the time as subtitle.
+
+No bottom bar: the page has no frequent action. Sign Out is in the
+preferences.
+
+# Preferences
+
+`ui/preferences.py`, an `AdwPreferencesDialog` with one page:
+
+- **Appearance**: **Style** (`phosh_toolkit.style.style_row`), kept in
+  `appearance.json` (`setup/appearance.py`) and applied at start.
+- **Instant Commands**: the description states the effect
+  (`device/wakeup/unifiedpush/summary.py`), e.g. "Commands arrive at
+  once" or "No push service is installed. Commands arrive within 5
+  minutes"; **Push Service** combo row without subtitle (Automatic,
+  each distributor, Off, [push setting](linux-mapping.md#push-setting));
+  **Details** expander with `.property` rows Service in Use, Push
+  Server, Registration and Starts at Login.
+- **Account**: one row with an avatar icon, the username as title, the
+  server as subtitle and a destructive **Sign Out** button, confirmed in
+  an `AdwAlertDialog` (signing out cannot be undone here). It forgets
+  the keys and the saved account; the account stays on the server.
+
+Without an account only Appearance shows. The words are **Sign In /
+Sign Out** everywhere, as in the other apps.
+
+# Screenshots
+
+Every state checked at 360×720, scale 2, in a headless `cage` with
+fake data (user "demo-phone"): welcome, both account forms and an
+error, main page connected, connecting, failing (banner, unavailable
+commands, messages), missing autostart, the preferences with push
+working, no push service, push off and push service stopped, the Sign
+Out confirmation, dark style. No value collapses to "…".
 
 # Service mode
 

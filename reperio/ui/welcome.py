@@ -31,7 +31,7 @@ class WelcomePage(Adw.NavigationPage):
                                   "run by the FMD team",
                             wrap=True, justify=Gtk.Justification.CENTER)
         caption.add_css_class("caption")
-        caption.add_css_class("dim-label")
+        caption.add_css_class("dimmed")
         own = _button("Use Own Server", "flat")
         own.connect("clicked", lambda *_: self.emit("own-server"))
 
@@ -42,7 +42,8 @@ class WelcomePage(Adw.NavigationPage):
         for widget in (hosted, caption, own):
             actions.append(widget)
 
-        header = Adw.HeaderBar()
+        # The status page says what this is; "Welcome" adds nothing.
+        header = Adw.HeaderBar(show_title=False)
         header.pack_end(menu_button)
         view = Adw.ToolbarView(content=status)
         view.add_top_bar(header)
@@ -51,7 +52,8 @@ class WelcomePage(Adw.NavigationPage):
 
 
 def _button(label, css):
+    # Bottom bar buttons: plain, at least 44 px high (phosh-toolkit
+    # docs/adaptive-libadwaita.md, rule 10).
     button = Gtk.Button(label=label, height_request=48)
-    button.add_css_class("pill")
     button.add_css_class(css)
     return button

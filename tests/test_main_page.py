@@ -1,0 +1,159 @@
+"""The main page and the preferences in GTK with a fake client: the
+headline for each state, the banners, the commands in task order with
+plain words when one is unavailable, the server's messages, and the
+Instant Commands group without a push service."""
+import os
+import time
+
+import pytest
+
+try:
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gtk
+    from reperio.ui import hero
+    from reperio.ui.commands_group import UNAVAILABLE
+    from reperio.ui.preferences import PreferencesDialog
+    from reperio.ui.ready import FAILING_LINE, ReadyPage
+except (ImportError, ValueError) as error:
+    if os.environ.get("CI"):
+        raise
+    pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
+
+from reperio.device.commands import Registry  # noqa: E402
+from reperio.device.wakeup.unifiedpush.summary import POLLING  # noqa: E402
+from reperio.setup import appearance  # noqa: E402
+from reperio.setup.config import AccountConfig  # noqa: E402
+
+CONFIG = AccountConfig(server="https://server.fmd-foss.org",
+                       username="demo-phone")
+
+
+class Command:
+    def __init__(self, reason=""):
+        self.reason = reason
+
+    def available(self):
+        return (not self.reason, self.reason)
+
+
+class Service:
+    def __init__(self, commands):
+        registry = Registry()
+        for name, command in commands.items():
+            registry.register(name, command)
+        self.commands = registry
+        self.last_contact = None
+        self.problem = ""
+        self.messages = []
+
+
+class Client:
+    def __init__(self, service, autostart=True):
+        self.service = service
+        self.push = None
+        self.config = CONFIG
+        self.autostart = autostart
+        self.checks = 0
+        self._listeners = []
+
+    def connect(self, listener):
+        self._listeners.append(listener)
+        return listener
+
+    def disconnect(self, listener):
+        self._listeners.remove(listener)
+
+    def changed(self):
+        for listener in list(self._listeners):
+            listener()
+
+    def autostart_enabled(self):
+        return self.autostart
+
+    def check_now(self, done=None):
+        self.checks += 1
+        if done:
+            done()
+
+
+@pytest.fixture
+def client():
+    Adw.init()
+    return Client(Service({"lock": Command(), "ring": Command(),
+                           "locate": Command()}))
+
+
+def page_for(client):
+    return ReadyPage(CONFIG, Gtk.MenuButton(), client)
+
+
+def rows(group):
+    return group._rows
+
+
+def test_headline_follows_the_state(client):
+    page = page_for(client)
+    assert (page.hero.state, page.hero.title) == (hero.STARTING,
+                                                  "Connecting…")
+    client.service.last_contact = time.time()
+    client.changed()
+    assert page.hero.title == "This Phone Can Be Found"
+    assert page.hero.line == "Last contact just now"
+    assert not page.server_banner.get_revealed()
+
+    client.service.problem = "The server could not be reached."
+    client.changed()
+    assert page.hero.state == hero.FAILING
+    assert page.hero.title == "This Phone Cannot Be Found Right Now"
+    assert page.hero.line == FAILING_LINE
+    assert page.server_banner.get_revealed()
+    page.server_banner.emit("button-clicked")
+    assert client.checks == 1
+
+
+def test_banner_when_autostart_is_missing(client):
+    client.autostart = False
+    assert page_for(client).autostart_banner.get_revealed()
+
+
+def test_commands_in_task_order_with_plain_words(client):
+    client.service = Service({
+        "lock": Command("The shell offers no way to lock the screen."),
+        "ring": Command(), "locate": Command()})
+    page = page_for(client)
+    shown = [(r.get_title(), r.get_subtitle()) for r in rows(page.commands)]
+    assert shown == [("Locate", "Shows where this phone is"),
+                     ("Ring", "Rings at full volume"),
+                     ("Lock", UNAVAILABLE)]
+    assert not any("shell" in subtitle for _, subtitle in shown)
+
+
+def test_messages_only_when_there_are_any(client):
+    page = page_for(client)
+    assert not page._messages.get_visible()
+    client.service.messages = [(int(time.time() * 1000), 0, "Hello <you>")]
+    client.changed()
+    assert page._messages.get_visible()
+    row = page._message_rows[0]
+    assert (row.get_title(), row.get_subtitle()) == ("Hello &lt;you&gt;",
+                                                     "Just now")
+
+
+def test_preferences_without_push(client, tmp_path):
+    dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"),
+                               client)
+    assert dialog.instant.get_description() == POLLING
+    assert not dialog.push_row.get_visible()
+    assert dialog._autostart.get_subtitle() == "Yes"
+    signed_out = []
+    dialog.connect("sign-out", lambda *_: signed_out.append(True))
+    dialog.emit("sign-out")
+    assert signed_out == [True]
+
+
+def test_preferences_without_account_show_only_appearance(tmp_path):
+    Adw.init()
+    dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"), None)
+    assert not hasattr(dialog, "instant")

@@ -1,5 +1,5 @@
-"""The setup flow in GTK: welcome -> free account -> ready -> log out,
-with connect() replaced (no network, no Argon2id)."""
+"""The setup flow in GTK: welcome -> free account -> main page ->
+preferences -> sign out, with connect() replaced (no network, no Argon2id)."""
 import os
 
 import pytest
@@ -23,6 +23,8 @@ import threading  # noqa: E402
 
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
+from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
+    PushSummary)
 from reperio.fmd import errors  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
@@ -76,8 +78,9 @@ class FakePush:
                 ("org.unifiedpush.Distributor.kde", "KUnifiedPush"),
                 ("off", "Off")]
 
-    def status(self):
-        return "KUnifiedPush · unifiedpush.kde.org"
+    def summary(self):
+        return PushSummary("Commands arrive at once", "KUnifiedPush",
+                           "unifiedpush.kde.org", "Registered")
 
     def set_choice(self, choice):
         self.chosen.append(choice)
@@ -134,20 +137,28 @@ def test_flow(tmp_path, monkeypatch, app):
     push = client.push
     assert push.started and push.service_name == "de.nexumia.Reperio"
     assert client.service.after_check == push.sync
-    row = nav.get_visible_page()._push
+    ready = nav.get_visible_page()
+    assert ready.hero.title == "Connecting…"
+    assert not ready.server_banner.get_revealed()
+    assert not ready.autostart_banner.get_revealed()
+
+    prefs = win.show_preferences()
+    row = prefs.push_row
     assert row.get_visible() and row.get_selected() == 0
-    assert row.get_subtitle() == "KUnifiedPush · unifiedpush.kde.org"
+    assert row.get_subtitle() in (None, "")
+    assert prefs.instant.get_description() == "Commands arrive at once"
     assert row.get_model().get_string(1) == "KUnifiedPush"
     row.set_selected(2)
     assert push.chosen == ["off"]
 
     service = client.service
-    win._log_out()
+    win.sign_out()
     assert isinstance(nav.get_visible_page(), WelcomePage)
     assert not store.load().complete
     wait_for(lambda: service.account.logged_out)
     assert service.stopped and client.service is None
     assert push.forgotten and client.push is None
+    assert win._preferences is None
     win.destroy()
 
 
@@ -157,7 +168,7 @@ def test_own_server_login(app):
 
     page = account_page.AccountPage(hosted=False, connect_fn=fake_connect)
     page._create.set_active(False)
-    assert page._button.get_label() == "Log In"
+    assert page._button.get_label() == "Sign In"
     assert not page._repeat.get_visible()
     page._server.set_text("http://fmd.example.org")
     page._submit()
@@ -167,4 +178,4 @@ def test_own_server_login(app):
     page._passphrase.set_text("pass")
     page._submit()
     wait_for(lambda: page._message.get_visible())
-    assert page._message.get_label() == "Wrong passphrase."
+    assert page._message.get_label() == "Wrong passphrase"
