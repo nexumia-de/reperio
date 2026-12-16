@@ -89,7 +89,7 @@ class Account:
         """K_master, for crypto.item_key()."""
         key = self._keys.master_key()
         if key is None:
-            raise NotLoggedIn("Log in again with your passphrase.")
+            raise NotLoggedIn("Sign in again with your passphrase")
         return key
 
     def fingerprint(self):
@@ -121,13 +121,13 @@ class Account:
         if proto_version != PROTO_VERSION:
             raise IncompatibleAccount(
                 "This account uses an older FMD protocol that Find My "
-                "Device does not support.")
+                "Device does not support")
         salt = _unb64(salt64)
         if salt is None or len(salt) != crypto.SALT_SIZE:
             # The server takes any Base64 as salt (apiv2.go
             # sanityCheckPasswordData); upstream's clients make 16 bytes.
             raise IncompatibleAccount(
-                "This account was made by an incompatible client.")
+                "This account was made by an incompatible client")
         k_pwk = crypto.password_key(self.username, passphrase, salt)
         token, sealed64 = self.api.login(
             self.username, _b64(crypto.auth_key(self.username, k_pwk)),
@@ -136,7 +136,7 @@ class Account:
         if k_master is None:
             raise MasterKeyError(
                 "The server's copy of the account key could not be "
-                "opened.")
+                "opened")
         self._keys.save(k_master, k_pwk)
         self._token = token
 
@@ -174,7 +174,7 @@ class Account:
                 return self._token  # another thread was faster
             k_pwk = self._keys.password_key()
             if k_pwk is None:
-                raise NotLoggedIn("Log in again with your passphrase.")
+                raise NotLoggedIn("Sign in again with your passphrase")
             self._token = None
             token, _sealed64 = self.api.login(
                 self.username,
@@ -220,11 +220,11 @@ class Account:
                 or not _USERNAME.fullmatch(self.username):
             raise InvalidUsername(
                 "A username has 1 to 64 letters (a-z, A-Z), digits, "
-                "\"-\" or \"_\".")
+                "\"-\" or \"_\"")
         if not isinstance(passphrase, str) or not _encodable(passphrase):
             raise InvalidPassphrase(
                 "The passphrase contains characters that cannot be "
-                "used.")
+                "used")
 
     def _open_master_key(self, k_pwk, sealed64):
         sealed = _unb64(sealed64)

@@ -28,18 +28,13 @@ from urllib.parse import urlsplit
 
 from gi.repository import Gio
 
-from reperio.device.wakeup.poll import INTERVAL
-from reperio.device.wakeup.unifiedpush import distributor
+from reperio.device.wakeup.unifiedpush import distributor, summary
 from reperio.device.wakeup.unifiedpush.distributor import DistributorError
 from reperio.setup.push_config import AUTOMATIC, OFF
 
 log = logging.getLogger(__name__)
 
 DESCRIPTION = "Find My Device: commands from the web interface"
-POLLING = f"Polling every {INTERVAL // 60} minutes"
-NONE_FOUND = (f"{POLLING}. For instant commands, install and set up a "
-              "UnifiedPush distributor such as KUnifiedPush; the push "
-              "server is chosen there.")
 
 
 class Push:
@@ -128,36 +123,22 @@ class Push:
                 + [(n, distributor.readable_name(n)) for n in sorted(names)]
                 + [(OFF, "Off")])
 
-    def status(self):
-        """One line for the setting's subtitle: what is used now."""
+    def summary(self):
+        """What the setting does now, for the preferences
+        (unifiedpush/summary.py)."""
         with self._lock:
             config = self._config
-            if config.choice == OFF:
-                return POLLING
             name = config.distributor
-            if not name:
-                if self.distributors is None:
-                    return "Looking for a UnifiedPush distributor…"
-                if distributor.is_distributor(config.choice):
-                    name = config.choice
-                elif self._dropped:
-                    return f"Registration ended · {POLLING}"
-                else:
-                    return NONE_FOUND
-            label = distributor.readable_name(name)
-            if self._dropped:
-                return f"{label} ended the registration · {POLLING}"
-            if name not in (self.distributors or ()):
-                return f"{label} is not running · {POLLING}"
-            if self._refused:
-                return (f"{label} refused the registration "
-                        f"({self._refused}) · {POLLING}")
-            if not config.endpoint:
-                return f"{label} · Waiting for the distributor"
-            text = f"{label} · {urlsplit(config.endpoint).hostname}"
-            if self._uploaded != config.endpoint:
-                text += " · Not yet sent to the server"
-            return text
+            if not name and distributor.is_distributor(config.choice):
+                name = config.choice
+            return summary.describe(
+                choice_off=config.choice == OFF, name=name,
+                running=name in (self.distributors or ()),
+                looked=self.distributors is not None,
+                endpoint=config.endpoint, refused=self._refused,
+                dropped=self._dropped,
+                uploaded=bool(config.endpoint)
+                and self._uploaded == config.endpoint)
 
     # Called after each good check: retry a failed upload.
 

@@ -125,15 +125,17 @@ Flow (`reperio/device/wakeup/unifiedpush/`, as FMD Android's
 
 ## Push setting
 
-The state page has a **Push** row (`Adw.ComboRow`): **Automatic**
-(default: the distributor in `$UNIFIEDPUSH_DISTRIBUTOR` or the first
-one found, else polling only), each distributor found by its readable
-name (KUnifiedPush for `….kde`), and **Off** (polling only). Switching
-unregisters from the old distributor and replaces the push URL. The
-subtitle says what is used now, e.g. "KUnifiedPush ·
-unifiedpush.kde.org" or "Polling every 5 minutes"; with no distributor
-it says to install and set up a UnifiedPush distributor such as
-KUnifiedPush, where the push server is chosen.
+The preferences have a **Push Service** row (`Adw.ComboRow`) in the
+group **Instant Commands**: **Automatic** (default: the distributor in
+`$UNIFIEDPUSH_DISTRIBUTOR` or the first one found, else polling only),
+each distributor found by its readable name (KUnifiedPush for `….kde`),
+and **Off** (polling only). Switching unregisters from the old
+distributor and replaces the push URL. The group's description says the
+effect ("Commands arrive at once", "No push service is installed.
+Commands arrive within 5 minutes"); the **Details** expander shows the
+distributor in use, the push server's host, whether the app starts at
+login and the registration state, e.g. "Refused (ACTION_REQUIRED)"
+(`device/wakeup/unifiedpush/summary.py`, [design](design.md#preferences)).
 
 ## Suspend
 

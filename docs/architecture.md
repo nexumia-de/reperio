@@ -24,7 +24,7 @@ Server without a display.
   +---------------------------+
   |  device/   device client  |  loop, wake-up, commands/
   +---------------------------+
-  |  ui/       window         |  setup, state, (controller)
+  |  ui/       window         |  setup, main page, prefs
   +---------------------------+
      GeoClue  sound  lock  NetworkManager  keyring
 ```
@@ -43,11 +43,11 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
 | `device/state.py` | the last accepted command time in a small JSON file |
-| `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
+| `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/parser.py` | command line to command and arguments |
-| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or log in, error texts. No GTK |
-| `ui/` | setup pages (welcome, account, ready), state page, preferences |
+| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`. No GTK |
+| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py`; `preferences.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app
@@ -56,8 +56,8 @@ needs it ([toolkit rule](../../phosh-toolkit/docs/decisions/code-reuse.md)).
 # Command contract
 
 Each command reports whether it can run on this phone and why not
-(missing permission, missing service, not supported). The state page
-lists exactly that, because the web interface cannot show it
+(missing permission, missing service, not supported). The main page
+shows which commands work, in plain words, and logs the reason, because the web interface cannot show it
 ([backend reuse](fmd-backend-reuse.md#limits-of-compatibility)). An
 unknown or unavailable command is deleted from the server and logged,
 never left to be retried forever.
@@ -67,7 +67,7 @@ As built (`device/commands/__init__.py`): a command is any object with
 not blocking, and `run(args)` answering a list of `items.Location` or
 `items.Picture` (or nothing); `args` is the tuple of
 `device/parser.py`. `Registry.register(name, command)` takes only names
-the parser knows, `status()` gives the state page its list.
+the parser knows, `status()` gives the main page its list.
 `device/commands/defaults.py` registers `locate`, `ring` and `lock`
 on the services in `reperio/platform/` (D-Bus calls from the worker
 thread, the location portal on the main loop); which mechanism each
@@ -117,7 +117,7 @@ Failures:
   account takes the same lock for that call, so no cycle runs beside
   it. Inside a cycle `Account.call` is used from one thread only.
 - After each good check `Service` reads the server messages
-  (`GET /messages`), keeps the last 20 for the state page and deletes
+  (`GET /messages`), keeps the last 20 for the main page and deletes
   them on the server, as FMD Android does. An answer whose upload
   failed is lost; the controller repeats the command.
 

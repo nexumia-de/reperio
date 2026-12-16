@@ -110,6 +110,10 @@ class Client:
         service.after_check = self.push.sync
         self.push.start()
 
+    def autostart_enabled(self):
+        """Whether the app starts at login (the autostart entry exists)."""
+        return autostart.enabled(self._home)
+
     def set_push_choice(self, choice):
         if self.push is not None:
             self.push.set_choice(choice)

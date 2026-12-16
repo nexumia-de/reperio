@@ -146,7 +146,7 @@ def test_push_end_to_end(bus_address, tmp_path):  # noqa: F811
     wait_for(lambda: uploads == [ENDPOINT])
     token = store.load().token
     assert store.load().distributor == fake.name and token
-    assert push.status() == "Test · push.example.org"
+    assert str(push.summary()) == "Test · push.example.org · Registered"
 
     fake.send(APP, "Message", token=token, message=b"{}")
     fake.send(APP, "Message", token="other", message=b"{}")
@@ -157,7 +157,7 @@ def test_push_end_to_end(bus_address, tmp_path):  # noqa: F811
     # A restart of the distributor keeps the registration and token.
     fake.leave()
     wait_for(lambda: push.distributors == [])
-    assert "not running" in push.status()
+    assert "not running" in push.summary().effect
     calls = len(fake.calls)
     own(fake.connection, fake.name)
     wait_for(lambda: len(fake.calls) > calls)
@@ -168,8 +168,7 @@ def test_push_end_to_end(bus_address, tmp_path):  # noqa: F811
     wait_for(lambda: uploads == [ENDPOINT, ""])
     wait_for(lambda: (2, "Unregister", None, token) in fake.calls)
     wait_for(lambda: store.load().token == "")
-    assert store.load().choice == OFF and push.status() == \
-        "Polling every 5 minutes"
+    assert store.load().choice == OFF and push.summary().registration == "Off"
     push.stop()
     connector.unexport(connection, ids)
 
@@ -181,6 +180,6 @@ def test_push_without_distributor(bus_address, tmp_path):  # noqa: F811
                 push_config.store(tmp_path / "push.json"), environ={})
     push.start()
     wait_for(lambda: push.distributors == [] and uploads == [""])
-    assert push.status().startswith("Polling every 5 minutes. For instant")
+    assert push.summary().effect.startswith("No push service is installed")
     assert push.choices() == [("auto", "Automatic"), ("off", "Off")]
     push.stop()

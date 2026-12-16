@@ -8,6 +8,8 @@ from reperio.device.wakeup.unifiedpush import distributor  # noqa: E402
 from reperio.device.wakeup.unifiedpush.distributor import (  # noqa: E402
     DistributorError, choose, readable_name)
 from reperio.device.wakeup.unifiedpush.push import Push  # noqa: E402
+from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
+    AT_ONCE, PushSummary)
 from reperio.setup import push_config  # noqa: E402
 from reperio.setup.push_config import AUTOMATIC, OFF  # noqa: E402
 
@@ -79,15 +81,18 @@ def test_names_and_choice():
 def test_automatic_registers_and_uploads_the_endpoint(tmp_path, monkeypatch):
     dist = Distributors(monkeypatch)
     push, store, upload, wakes = make(tmp_path)
-    assert push.status() == "Looking for a UnifiedPush distributor…"
+    assert push.summary().effect == "Looking for a push service…"
     push.start()
     token = store.load().token
     assert dist.calls == [("register", KDE, token)] and upload.urls == []
-    assert push.status() == "KUnifiedPush · Waiting for the distributor"
+    assert push.summary() == PushSummary(
+        "Setting up instant commands…", "KUnifiedPush", "",
+        "Waiting for the push service")
     push.new_endpoint("wrong", ENDPOINT)
     push.new_endpoint(token, ENDPOINT)
     assert upload.urls == [ENDPOINT]
-    assert push.status() == "KUnifiedPush · unifiedpush.kde.org"
+    assert push.summary() == PushSummary(
+        AT_ONCE, "KUnifiedPush", "unifiedpush.kde.org", "Registered")
     push.message("wrong")
     push.message(token)
     assert wakes == [1]
@@ -115,7 +120,7 @@ def test_failed_upload_is_retried_after_a_check(tmp_path, monkeypatch):
     push.start()
     upload.fail = True
     push.new_endpoint(store.load().token, ENDPOINT)
-    assert push.status().endswith("· Not yet sent to the server")
+    assert push.summary().registration == "Not yet sent to the server"
     upload.fail = False
     push.sync()
     assert upload.urls == [ENDPOINT]
@@ -128,7 +133,8 @@ def test_no_distributor_polls_and_clears_the_url(tmp_path, monkeypatch):
     push, store, upload, _ = make(tmp_path)
     push.start()
     assert upload.urls == [""]
-    assert "install and set up a UnifiedPush distributor" in push.status()
+    assert push.summary().effect == ("No push service is installed. "
+                                     "Commands arrive within 5 minutes")
 
 
 def test_distributor_leaving_keeps_the_registration(tmp_path, monkeypatch):
@@ -140,7 +146,8 @@ def test_distributor_leaving_keeps_the_registration(tmp_path, monkeypatch):
     dist.names = []
     push._bus.callback()
     assert store.load().token == token and upload.urls == [ENDPOINT]
-    assert push.status() == "KUnifiedPush is not running · Polling every 5 minutes"
+    assert push.summary().effect == ("The push service is not running. "
+                                     "Commands arrive within 5 minutes")
     dist.names = [KDE]
     push._bus.callback()
     assert dist.calls[-1] == ("register", KDE, token)
@@ -172,7 +179,8 @@ def test_chosen_distributor_not_on_the_bus(tmp_path, monkeypatch):
     push, store, _, _ = make(tmp_path)
     push.start()
     push.set_choice(KDE)
-    assert push.status() == "KUnifiedPush is not running · Polling every 5 minutes"
+    assert push.summary().effect == ("The push service is not running. "
+                                     "Commands arrive within 5 minutes")
     assert (KDE, "KUnifiedPush") in push.choices()
 
 
@@ -180,11 +188,10 @@ def test_refused_and_unanswered_registration(tmp_path, monkeypatch):
     dist = Distributors(monkeypatch, refuse="ACTION_REQUIRED")
     push, _, upload, _ = make(tmp_path)
     push.start()
-    assert push.status() == ("KUnifiedPush refused the registration "
-                             "(ACTION_REQUIRED) · Polling every 5 minutes")
+    assert push.summary().registration == "Refused (ACTION_REQUIRED)"
     dist.refuse, dist.fail = "", True
     push._bus.callback()
-    assert "(NO_ANSWER)" in push.status() and upload.urls == []
+    assert "(NO_ANSWER)" in push.summary().registration and upload.urls == []
 
 
 def test_unregistered_by_the_distributor(tmp_path, monkeypatch):
@@ -197,7 +204,7 @@ def test_unregistered_by_the_distributor(tmp_path, monkeypatch):
     assert store.load().token == token
     push.unregistered(token)
     assert upload.urls == [ENDPOINT, ""] and store.load().token == ""
-    assert push.status() == "Registration ended · Polling every 5 minutes"
+    assert push.summary().registration == "Ended by the push service"
     calls = len(dist.calls)
     push._bus.callback()           # no new registration by itself
     assert len(dist.calls) == calls
