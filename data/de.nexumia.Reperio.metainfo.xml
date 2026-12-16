@@ -29,6 +29,13 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.4.0" date="2026-12-16">
+      <description>
+        <ul>
+          <li>New remote commands: Flash blinks the torch, Sound Mode switches between sound, vibration and silent, and location services and Bluetooth can be turned on or off.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-16">
       <description>
         <ul>
