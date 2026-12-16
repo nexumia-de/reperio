@@ -24,7 +24,9 @@ against which server and how the phone is reached
   afterwards.
 - **Licence**: GPL-3.0-or-later.
 - **Backend**: FMD Server, unchanged. The app has no default server
-  and suggests none; the user enters the address. Tests use a local
+  and suggests none; the user enters the address. *Replaced on
+  2026-12-16: the app suggests the hosted server
+  ([decision](hosted-server-suggested.md)).* Tests use a local
   FMD Server, never the hosted instances.
 - **Wake-up**: polling first; then an own topic on an ntfy server
   (default `ntfy.sh`), with the subscription code Nuntius already has,

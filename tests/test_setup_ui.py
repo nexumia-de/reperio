@@ -1,0 +1,96 @@
+"""The setup flow in GTK: welcome -> free account -> ready -> log out,
+with connect() replaced (no network, no Argon2id)."""
+import os
+
+import pytest
+
+from account_fakes import Keyring
+
+try:
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, GLib
+    from reperio.ui import account_page, window as window_module
+    from reperio.ui.ready import ReadyPage
+    from reperio.ui.welcome import WelcomePage
+except (ImportError, ValueError) as error:
+    if os.environ.get("CI"):
+        raise
+    pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
+
+from reperio.fmd import errors  # noqa: E402
+from reperio.fmd.keys import KeyStore  # noqa: E402
+from reperio.setup import config as setup_config  # noqa: E402
+
+
+def wait_for(condition, seconds=5):
+    context = GLib.MainContext.default()
+    deadline = GLib.get_monotonic_time() + seconds * 1_000_000
+    while not condition():
+        assert GLib.get_monotonic_time() < deadline, "timed out"
+        context.iteration(False)
+
+
+@pytest.fixture
+def app():
+    Adw.init()
+    return None
+
+
+def test_flow(tmp_path, monkeypatch, app):
+    keys = KeyStore(Keyring())
+    calls = []
+
+    def fake_connect(server, username, passphrase, create, token):
+        calls.append((server, username, create, token))
+        keys.save(b"m" * 32, b"p" * 32)
+
+    monkeypatch.setattr(account_page.connect, "connect", fake_connect)
+    monkeypatch.setattr(window_module.Account, "logout",
+                        lambda self: self._keys.clear())
+    store = setup_config.store(tmp_path / "account.json")
+    win = window_module.Window(None, store=store, keys=keys)
+    nav = win._nav
+    wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
+
+    nav.get_visible_page().emit("hosted")
+    page = nav.get_visible_page()
+    assert isinstance(page, account_page.AccountPage)
+    assert page._button.get_label() == "Create Account"
+    page._username.set_text("alice")
+    page._passphrase.set_text("pass")
+    page._repeat.set_text("other")
+    page._submit()
+    assert "do not match" in page._message.get_label()
+    assert calls == []
+
+    page._repeat.set_text("pass")
+    page._submit()
+    wait_for(lambda: isinstance(nav.get_visible_page(), ReadyPage))
+    assert calls == [(setup_config.HOSTED_SERVER, "alice", True, "")]
+    assert store.load().username == "alice"
+
+    nav.get_visible_page().emit("log-out")
+    assert isinstance(nav.get_visible_page(), WelcomePage)
+    assert not store.load().complete
+    win.destroy()
+
+
+def test_own_server_login(app):
+    def fake_connect(server, username, passphrase, create, token):
+        raise errors.Forbidden()
+
+    page = account_page.AccountPage(hosted=False, connect_fn=fake_connect)
+    page._create.set_active(False)
+    assert page._button.get_label() == "Log In"
+    assert not page._repeat.get_visible()
+    page._server.set_text("http://fmd.example.org")
+    page._submit()
+    assert "https://" in page._message.get_label()
+    page._server.set_text("fmd.example.org")
+    page._username.set_text("bob")
+    page._passphrase.set_text("pass")
+    page._submit()
+    wait_for(lambda: page._message.get_visible())
+    assert page._message.get_label() == "Wrong passphrase."

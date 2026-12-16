@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-16
+* **Creation**: Setup flow: welcome page suggesting a free account on `server.fmd-foss.org` (registered by Reperio, no FMD app needed) with **Use Own Server**; account page to create or log in; ready page with Log Out. Modules `reperio/setup/` and `reperio/ui/welcome.py`, `account_page.py`, `ready.py`; tests `test_setup_config.py`, `test_setup_connect.py`, `test_setup_ui.py`. New decision [suggest the hosted server](decisions/hosted-server-suggested.md) replaces "suggests none"; the hosted instances' registration token is empty (fmd-foss/infra `2fa6bfca`). [Design](design.md#setup), [architecture](architecture.md), [backend reuse](fmd-backend-reuse.md#decided) and [network hosts](network-hosts.md) updated. Verified: pytest, screenshots at 360x720 and 1000x700. Not run: a registration against the hosted server (tests never use it).
+
 ## 2026-12-15
 * **Update**: `cryptography` is built from its sdist in the Flatpak (issue #23): modules `python3-maturin` and `python3-cryptography` with the Rust SDK extension and crates vendored from `flatpak/*-cargo-sources.json`; OpenSSL comes from the runtime (3.2 or newer, checked at build). [Dependencies](dependencies.md#built-from-source) and [network hosts](network-hosts.md) updated. The licence texts of maturin and of the crates linked into `_rust` are installed. Verified the offline source builds in a container; the Flatpak build is left to CI.
 * **Update**: Fix (issue #30): `Api.get_messages` read `items`; the server answers `{"messages": [...]}` (`apiv2.go:441-443` at fmd-server `294e4953`, `MessagesResponse.kt` at fmd-android `39b8e003`). [REST API v2](fmd-server-api.md) corrected; test and a `server` test (lockout message) added.
