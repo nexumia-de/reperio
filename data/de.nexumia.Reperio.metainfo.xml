@@ -29,6 +29,14 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.0" date="2026-12-16">
+      <description>
+        <ul>
+          <li>Commands from the web interface reach the phone at once through the UnifiedPush distributor on the phone (such as KUnifiedPush); the new Push setting chooses the distributor or turns push off, and polling every 5 minutes stays as the fallback.</li>
+          <li>While the phone rings, a notification says so and its Stop Ringing button silences it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-16">
       <description>
         <ul>
