@@ -40,7 +40,9 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
   Token (If Required)**. The action button sits in the bottom bar.
   Errors show in a wrapping caption under the form with the row marked
   `error` (phosh-toolkit's `FormMessage` is not in toolkit v0.9.1).
-- **Ready** (`ui/ready.py`): account and host, **Log Out**. Log out
+- **Ready** (`ui/ready.py`): account and host, **Push** (combo row:
+  Automatic, each UnifiedPush distributor, Off; the subtitle says what
+  is used now, [wake-up](linux-mapping.md#push-setting)), **Log Out**. Log out
   forgets the keys and the saved account; the account stays on the
   server.
 

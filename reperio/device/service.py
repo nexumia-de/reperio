@@ -29,6 +29,11 @@ class Service:
         self._poller = Poller(self._check, interval=interval)
         self._stop = threading.Event()
         self._thread = None
+        self._waking = threading.Lock()
+        self._wake_running = False
+        self._wake_again = False
+        # Called after each good check (the push URL retries its upload).
+        self.after_check = None
         self.last_contact = None   # unix seconds of the last good check
         self.problem = ""          # why the last check failed, or ""
         self.messages = []         # [(unix ms, code, text)], newest last
@@ -57,6 +62,30 @@ class Service:
         except CheckFailed:
             pass
 
+    def wake(self):
+        """A check now in a thread of its own, e.g. after a push. A wake
+        during that check runs one more check after it, so a command
+        posted meanwhile is not left for the next poll."""
+        if self._stop.is_set():
+            return
+        with self._waking:
+            if self._wake_running:
+                self._wake_again = True
+                return
+            self._wake_running = True
+        threading.Thread(target=self._wake_run, name="reperio-wake",
+                         daemon=True).start()
+
+    def _wake_run(self):
+        while True:
+            self.check_now()
+            with self._waking:
+                if not self._wake_again or self._stop.is_set():
+                    self._wake_running = False
+                    self._wake_again = False
+                    return
+                self._wake_again = False
+
     # One check
 
     def _check(self):
@@ -70,6 +99,8 @@ class Service:
         self.problem = ""
         self._read_messages()
         self._notify()
+        if self.after_check is not None:
+            self.after_check()
 
     def _read_messages(self):
         """Keep the server's messages and delete them there, as FMD

@@ -4,7 +4,7 @@ title: FMD features on Phosh and Linux
 description: For each FMD command and for wake-up, background running, SMS, secrets after boot and Argon2id - the Linux or Phosh mechanism that could provide it, the sandbox permission it needs and what was checked on the phone.
 tags: [linux, phosh, flatpak, commands, push, background]
 status: draft
-generated: { by: claude-code/2.1.345, at: 2026-12-16T15:45:00Z }
+generated: { by: claude-code/2.1.345, at: 2026-12-16T18:00:00Z }
 sources:
   - id: push
     resource: https://gitlab.com/fmd-foss/website/-/blob/161a7ff8c620711c2aef8eff4e270603a9a6e31a/docs/02-fmd-android/15-push.md
@@ -14,6 +14,12 @@ sources:
     resource: ../../phosh-toolkit/lib/phosh_toolkit/location.py
   - id: chatty
     resource: https://gitlab.gnome.org/World/Chatty/-/blob/v0.8.9/src/mm/chatty-mm-account.c
+  - id: dbus-spec
+    resource: https://unifiedpush.org/developers/spec/dbus/
+  - id: sandbox
+    resource: https://unifiedpush.org/developers/sandbox_linux/
+  - id: fmd-up
+    resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/services/UnifiedPushService.kt
   - id: phone
     resource: "on the phone 2026-12-16, read-only: busctl introspect, /usr/share/dbus-1/system.d/org.freedesktop.ModemManager1.conf, /usr/share/polkit-1/, /usr/lib/pam.d/, /etc/phrog/greetd-config.toml, journalctl -b"
 ---
@@ -75,20 +81,59 @@ a UnifiedPush distributor app[^push]. Options on Linux:
 
 | Option | How | For | Against |
 |---|---|---|---|
-| A. UnifiedPush over D-Bus | register with a Linux distributor through the UnifiedPush D-Bus interface, upload the endpoint it gives | the standard; one connection shared by all apps | needs a distributor installed on the phone; the only Linux distributor on unifiedpush.org's list is KUnifiedPush, a KDE service (2026-12-15); whether postmarketOS packages it is not checked |
+| A. UnifiedPush over D-Bus | register with a Linux distributor through the UnifiedPush D-Bus interface, upload the endpoint it gives | the standard; one connection shared by all apps | needs a distributor installed on the phone; KUnifiedPush runs on the owner's phone (Alpine `kunifiedpush`) |
 | B. Own ntfy subscription | Reperio makes a random topic on an ntfy server, uploads `https://<ntfy>/<topic>` as push URL and keeps a subscription open itself | no extra app | own long-lived connection; the server rewrites `/UP?` to `/message?` in the URL[^userrepo], so the URL form must be tested against ntfy |
 | C. Polling | `GET /data/command` every few minutes | always works, also keeps the account "active" on hosted servers | slow, costs battery and server load |
 
-Plan: C first (simple, shows the whole chain works), then **option B
-with ntfy**. [Nuntius](https://github.com/nexumia-de/nuntius), the
-owner's ntfy app, already subscribes to an ntfy server (default
-`ntfy.sh`) on the phone; Reperio subscribes to its own random topic on
-an ntfy server the same way and uploads that topic's address as push
-URL. Nuntius' subscription code is not copied: when Reperio needs it,
-it moves into `phosh_toolkit` and both apps use it
-([shared code](../../phosh-toolkit/docs/decisions/code-reuse.md)).
-The ntfy server is a setting with `ntfy.sh` as default. Polling stays as the safety net because the
+Built: **option A**, with C underneath
+([decision](decisions/push-through-distributor.md), issue #5). Option B
+(an own ntfy subscription per app) was planned first and dropped by
+the owner: push stays centralised in the distributor, which also
+chooses the push server. Polling stays as the safety net because the
 server sends each push once with a 10 s timeout.
+
+## UnifiedPush on the phone
+
+| Part | What | Checked |
+|---|---|---|
+| Distributor | KUnifiedPush 26.08.3 (`kunifiedpush`, user service `kunifiedpush-distributor.service`), bus name `org.unifiedpush.Distributor.kde`, ntfy server `https://unifiedpush.kde.org` (system-wide `/etc/xdg/KDE/kunifiedpush-distributor.conf`); not D-Bus activatable | `busctl --user` on the phone, 2026-12-16 |
+| Distributor interfaces | `org.unifiedpush.Distributor1` (`Register(sss)→(ss)`, `Unregister(s)` no reply) and `Distributor2` (`Register(a{sv})→(a{sv})`, `Unregister(a{sv})→(a{sv})`) at `/org/unifiedpush/Distributor`, plus `org.kde.kunifiedpush.Management` (`registeredClients`) | `busctl --user introspect`, 2026-12-16 |
+| Connector | Reperio exports `org.unifiedpush.Connector2` and `Connector1` at `/org/unifiedpush/Connector` under its app id while it registers on the bus (`Application.do_dbus_register`), before it owns the name[^dbus-spec] | tests on a private bus |
+| Activation | `/app/share/dbus-1/services/de.nexumia.Reperio.service`, `Exec=/app/bin/reperio --service`: the same windowless start as the autostart entry | Flatpak exports it |
+| Sandbox | `--talk-name=org.unifiedpush.Distributor.*`; owning the app id needs no permission[^sandbox] | manifest |
+
+Flow (`reperio/device/wakeup/unifiedpush/`, as FMD Android's
+`UnifiedPushService`[^fmd-up]):
+
+- `Register` with service = the app's bus name, a UUIDv4 token (kept in
+  `push.json` with the endpoint) and a description; version 2, version 1
+  when a distributor has no version 2. Again at every start with the
+  same token, as the spec asks.
+- `NewEndpoint` → the endpoint is uploaded unchanged with
+  `POST /account/push_url`. The server's `/UP?` → `/message?`
+  rewrite[^userrepo] only touches Gotify-style endpoints; KUnifiedPush's
+  ntfy endpoints have no `/UP?`.
+- `Message` → a check now (`Service.wake`); the payload is never read
+  (FMD Server sends a fixed JSON wake-up).
+- `Unregistered` → push URL `""`; no new registration until the setting
+  changes or the app starts again.
+- A distributor that leaves the bus keeps its registration (the
+  NetworkManager dispatcher restarts KUnifiedPush after network
+  changes); when it is back, `Register` runs again.
+- Tokens and endpoints are capabilities: only the endpoint's host is
+  logged and shown.
+
+## Push setting
+
+The state page has a **Push** row (`Adw.ComboRow`): **Automatic**
+(default: the distributor in `$UNIFIEDPUSH_DISTRIBUTOR` or the first
+one found, else polling only), each distributor found by its readable
+name (KUnifiedPush for `….kde`), and **Off** (polling only). Switching
+unregisters from the old distributor and replaces the push URL. The
+subtitle says what is used now, e.g. "KUnifiedPush ·
+unifiedpush.kde.org" or "Polling every 5 minutes"; with no distributor
+it says to install and set up a UnifiedPush distributor such as
+KUnifiedPush, where the push server is chosen.
 
 ## Suspend
 
@@ -247,3 +292,6 @@ desktop too.
 [^toolkit-location]: `phosh_toolkit.location`: portal session with a parent window.
 [^chatty]: `mm_account_add_sms`, `parse_sms` and `sms_state_changed_cb` in Chatty's `chatty-mm-account.c` at v0.8.9.
 [^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
+[^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
+[^sandbox]: UnifiedPush, "Sandbox Linux apps": a Flatpak app owns its own id without `--own-name`.
+[^fmd-up]: `UnifiedPushService.kt` in FMD Android: `onNewEndpoint` uploads the endpoint, `onUnregistered` uploads `""`, `onMessage` downloads the commands.

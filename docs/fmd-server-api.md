@@ -157,7 +157,11 @@ The body is not encrypted and carries nothing; the header only makes it
 look like WebPush so that push servers accept it. The device reacts to
 *any* push by downloading its commands. Timeout 10 s, no retry: a
 device that misses the push sees the command only at its next poll.
-No push URL means no wake-up at all.
+No push URL means no wake-up at all. The `/UP?` rewrite fits Gotify's
+UnifiedPush endpoints (`…/UP?token=…`); ntfy endpoints
+(`https://<ntfy>/<topic>?up=1`) pass unchanged. Reperio uploads the
+distributor's endpoint as it is, as FMD Android does
+([wake-up](linux-mapping.md#wake-up)).
 
 # Flows
 

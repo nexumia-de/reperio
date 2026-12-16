@@ -69,12 +69,12 @@ and the one of the device it looks for.
 
 Roadmap goal 1 and most of goal 2 are built: setup (create an account
 on the hosted server or log in), the device client running in the
-background from login (polling every 5 minutes), the commands `locate`,
+background from login (push through the phone's UnifiedPush
+distributor, polling every 5 minutes underneath), the commands `locate`,
 `ring` and `lock`, server messages and a state page with tests for
 locate and ring ([architecture](architecture.md),
 [Linux mapping](linux-mapping.md)). Not built: `stats` (FMD Server has
-no item type for its text answer), push wake-up (issue #5), SMS, the
-controller.
+no item type for its text answer), SMS, the controller.
 
 [^fmd-readme]: FMD Android README.
 [^protocol]: FMD Server Protocol paper, sections 1, 4.3 and appendix A.

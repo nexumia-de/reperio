@@ -84,3 +84,30 @@ def test_start_and_stop(monkeypatch):
     assert service.running
     service.stop()
     assert not service.running
+
+
+def test_wake_checks_in_a_thread_and_once_more_when_woken_meanwhile():
+    import threading
+    started, release = threading.Event(), threading.Event()
+
+    class SlowLoop(Loop):
+        def check_now(self):
+            super().check_now()
+            if self.runs == 1:
+                started.set()
+                release.wait(5)
+
+    loop = SlowLoop()
+    service, _ = make(loop=loop)
+    after = []
+    service.after_check = lambda: after.append(1)
+    service.wake()
+    assert started.wait(5)
+    service.wake()
+    service.wake()
+    release.set()
+    for _ in range(500):
+        if loop.runs == 2 and not service._wake_running:
+            break
+        threading.Event().wait(0.01)
+    assert loop.runs == 2 and len(after) == 2

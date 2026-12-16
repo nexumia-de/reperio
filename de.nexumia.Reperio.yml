@@ -21,6 +21,11 @@ finish-args:
   # The autostart entry of the device client; Phosh has no Background
   # portal (reperio/setup/autostart.py).
   - --filesystem=xdg-config/autostart:create
+  # Wake-up by UnifiedPush through the distributor on the phone
+  # (reperio/device/wakeup/unifiedpush/). The app owns its id, which
+  # Flatpak allows; the distributor starts it through the exported
+  # D-Bus service file.
+  - --talk-name=org.unifiedpush.Distributor.*
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -148,6 +153,11 @@ modules:
       - install -Dm644 data/${FLATPAK_ID}.desktop -t ${FLATPAK_DEST}/share/applications
       - install -Dm644 data/${FLATPAK_ID}.metainfo.xml -t ${FLATPAK_DEST}/share/metainfo
       - install -Dm644 data/${FLATPAK_ID}.svg -t ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps
+      # D-Bus activation by the UnifiedPush distributor: the same
+      # windowless start as the autostart entry. Named after the app id
+      # (de.nexumia.Reperio.Devel in the nightly build).
+      - install -d ${FLATPAK_DEST}/share/dbus-1/services
+      - sed "s/^Name=.*/Name=${FLATPAK_ID}/" data/de.nexumia.Reperio.service > ${FLATPAK_DEST}/share/dbus-1/services/${FLATPAK_ID}.service
     sources:
       - type: dir
         path: .

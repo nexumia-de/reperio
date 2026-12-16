@@ -31,7 +31,9 @@ against which server and how the phone is reached
 - **Wake-up**: polling first; then an own topic on an ntfy server
   (default `ntfy.sh`), with the subscription code Nuntius already has,
   shared through phosh-toolkit
-  ([options](../linux-mapping.md#wake-up)).
+  ([options](../linux-mapping.md#wake-up)). *Replaced on 2026-12-16:
+  push through the UnifiedPush distributor on the phone
+  ([decision](push-through-distributor.md)).*
 - **SMS transport**: early, right after locate and ring work over the
   server.
 - **Checks on the phone**: by an agent session with access to the
