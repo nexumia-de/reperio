@@ -1,16 +1,26 @@
-"""`ring [long|<seconds>]`: ring loudly, also in silent mode, through
-feedbackd; 30 s, `long` 3 min, a number of seconds up to 5 min, as FMD
-Android (commands/RingCommand.kt at fmd-android 39b8e003). Returns at
-once; feedbackd ends the sound. stop() ends it early."""
+"""`ring [long|<seconds>]`: ring loudly through feedbackd; 30 s, `long`
+3 min, a number of seconds up to 5 min, as FMD Android
+(commands/RingCommand.kt at fmd-android 39b8e003). While it rings the
+output is unmuted and at full volume (reperio/platform/volume.py);
+afterwards the old volume comes back. Returns at once; stop() ends it
+early."""
+import threading
+
 DEFAULT_SECONDS = 30
 LONG_SECONDS = 3 * 60
 MAX_SECONDS = 5 * 60
+# feedbackd needs a moment to end the sound after its timeout.
+RESTORE_GRACE = 2
 
 
 class Ring:
-    def __init__(self, feedback):
+    def __init__(self, feedback, volume=None, timer=threading.Timer):
         self._feedback = feedback
+        self._volume = volume
+        self._timer_cls = timer
         self._event = None
+        self._timer = None
+        self._lock = threading.Lock()
 
     def available(self):
         if self._feedback.available():
@@ -19,13 +29,39 @@ class Ring:
                        "running.")
 
     def run(self, args):
-        self._event = self._feedback.trigger(seconds(args))
+        secs = seconds(args)
+        with self._lock:
+            self._cancel_timer()
+            if self._volume is not None:
+                self._volume.raise_full()
+            self._event = self._feedback.trigger(secs)
+            self._timer = self._timer_cls(secs + RESTORE_GRACE, self._ended)
+            self._timer.daemon = True
+            self._timer.start()
         return None
 
     def stop(self):
-        event, self._event = self._event, None
-        if event is not None:
-            self._feedback.stop(event)
+        with self._lock:
+            self._cancel_timer()
+            event, self._event = self._event, None
+            if event is not None:
+                self._feedback.stop(event)
+            self._restore()
+
+    def _ended(self):
+        with self._lock:
+            self._timer = None
+            self._event = None
+            self._restore()
+
+    def _cancel_timer(self):
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _restore(self):
+        if self._volume is not None:
+            self._volume.restore()
 
 
 def seconds(args):

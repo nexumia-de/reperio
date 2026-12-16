@@ -8,6 +8,7 @@ from reperio.platform import battery, dbus
 from reperio.platform.feedback import Feedback
 from reperio.platform.location import PortalLocator
 from reperio.platform.screensaver import ScreenSaver
+from reperio.platform.volume import Volume
 
 
 def registry(app_id):
@@ -15,6 +16,6 @@ def registry(app_id):
     commands = Registry()
     commands.register("locate", Locate(PortalLocator(),
                                        lambda: battery.percent(system)))
-    commands.register("ring", Ring(Feedback(session, app_id)))
+    commands.register("ring", Ring(Feedback(session, app_id), Volume()))
     commands.register("lock", Lock(ScreenSaver(session)))
     return commands

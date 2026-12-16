@@ -14,6 +14,8 @@ finish-args:
   # Commands (docs/linux-mapping.md): ring through feedbackd, lock
   # through Phosh, the battery level of a location from UPower.
   - --talk-name=org.sigxcpu.Feedback
+  # ring at full volume: pactl raises and restores the output.
+  - --socket=pulseaudio
   - --talk-name=org.gnome.ScreenSaver
   - --system-talk-name=org.freedesktop.UPower
   # The autostart entry of the device client; Phosh has no Background
