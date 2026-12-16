@@ -13,17 +13,21 @@ import time
 
 from gi.repository import GLib
 
-from phosh_toolkit.location import Location
-
 # Wait at most this long for a fix; GeoClue needs a while for GNSS.
 TIMEOUT = 90
 # A fix this good ends the wait early.
 GOOD_ENOUGH_M = 30
 
 
-class _WindowlessLocation(Location):
-    def _parent(self, window):
-        return None if window is None else super()._parent(window)
+def _windowless_location():
+    # Imported here: libportal's typelib is only needed for a real fix.
+    from phosh_toolkit.location import Location
+
+    class WindowlessLocation(Location):
+        def _parent(self, window):
+            return None if window is None else super()._parent(window)
+
+    return WindowlessLocation(distance_m=0)
 
 
 class Fix:
@@ -41,8 +45,7 @@ class PortalLocator:
     `timeout` seconds, or None. `last` is the newest fix of any call."""
 
     def __init__(self, new_location=None, idle_add=GLib.idle_add):
-        self._new_location = new_location or (
-            lambda: _WindowlessLocation(distance_m=0))
+        self._new_location = new_location or _windowless_location
         self._idle_add = idle_add
         self.last = None
         self.error = ""
