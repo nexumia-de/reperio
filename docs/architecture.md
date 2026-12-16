@@ -46,7 +46,8 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/wakeup/` | `poll.py`, later `unifiedpush.py` or `ntfy.py`; each only says "check now" |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/parser.py` | command line to command and arguments |
-| `ui/` | setup pages, state page, preferences |
+| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or log in, error texts. No GTK |
+| `ui/` | setup pages (welcome, account, ready), state page, preferences |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app

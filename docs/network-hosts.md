@@ -10,12 +10,13 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 
 | Host | For |
 |---|---|
-| the user's FMD Server | everything; chosen by the user |
+| the user's FMD Server | everything; `server.fmd-foss.org` when the user takes the suggested free account |
+| `fmd-foss.org` | only in the browser: the hosted server's usage policy, linked from the setup page |
 | the user's push server | wake-up, if push is used ([Linux mapping](linux-mapping.md#wake-up)) |
 | a geolocation service | only for `locate cell`, if implemented |
 
-Reperio has no host of its own and no default server yet
-([backend reuse](fmd-backend-reuse.md#recommendation)).
+Reperio has no host of its own; it suggests the FMD team's server
+([decision](decisions/hosted-server-suggested.md)).
 
 # For development
 

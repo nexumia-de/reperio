@@ -81,14 +81,15 @@ forbidding them. Both hosted instances answered `0.17.1` on
 
 # Decided
 
-[Decision](decisions/scope-and-backend.md): the user enters the server.
+[Decision](decisions/scope-and-backend.md), changed by
+[suggest the hosted server](decisions/hosted-server-suggested.md).
 
 1. Develop and test against a **self-hosted** FMD Server (container on
    the development machine and in CI); never run tests against the
    hosted instances.
-2. The app has no default server and suggests none. The user types the
-   address of any FMD Server, self-hosted or hosted, at their own
-   choice.
+2. The welcome page suggests a free account on `server.fmd-foss.org`,
+   which Reperio registers itself (both hosted instances have an empty
+   registration token); "Use Own Server" takes any other address.
 3. Send `User-Agent: reperio/<version>` so a server operator can tell
    the client apart. Telling the FMD team about the client and asking
    to be listed under community clients is polite once it works.
@@ -118,7 +119,7 @@ protocol paper say GPL-3.0-or-later[^openapi].
 |---|---|
 | A crypto mistake locks the user out or leaks | test vectors made with FMD Android's code paths; round trip against the real web interface before any release |
 | A phone that sleeps never sees the command | [wake-up](linux-mapping.md#wake-up); say it in the app |
-| Hosted instance blocks or changes | self-hosting stays the documented default |
+| Hosted instance blocks or changes | "Use Own Server" stays on the welcome page; drop the suggestion |
 | False safety: the user believes the phone can be found, but the service stopped | a self-check ("last contact", "push works") like FMD's connectivity check, and a notification when it fails |
 
 [^hosted]: Hosted FMD Server policy page.

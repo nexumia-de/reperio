@@ -1,0 +1,44 @@
+"""The step behind the setup form: create an account on an FMD Server or
+log in to an existing one, and say in words what went wrong. Blocks
+(Argon2id, HTTP): run it in a worker thread. No GTK."""
+from reperio.fmd import errors
+from reperio.fmd.account import Account, AccountError
+from reperio.fmd.api import Api
+from reperio.fmd.keys import KeyStore
+
+
+def connect(server, username, passphrase, create, registration_token="",
+            api=None, keys=None):
+    """Register (`create`) or log in; returns the logged-in Account.
+    `api` and `keys` for tests."""
+    account = Account(api or Api(server), username, keys or KeyStore())
+    if create:
+        account.register(passphrase, registration_token)
+    else:
+        account.login(passphrase)
+    return account
+
+
+def describe(error, create):
+    """The message for the form; never carries a passphrase or key
+    (neither do the errors it reads)."""
+    if isinstance(error, AccountError):
+        return str(error)
+    if isinstance(error, errors.NetworkError):
+        return ("The server could not be reached. Check the address and "
+                "the network connection.")
+    if create and isinstance(error, errors.BadRequest):
+        return "This username is already taken. Choose another one."
+    if create and isinstance(error, errors.Unauthorized):
+        return ("This server asks for a registration token, or the one "
+                "entered is wrong.")
+    if not create and isinstance(error, errors.NotFound):
+        return "There is no account with this username on this server."
+    if not create and isinstance(error, errors.Forbidden):
+        return "Wrong passphrase."
+    if isinstance(error, errors.Locked):
+        return ("This account is locked after too many failed logins. "
+                "Try again later.")
+    if isinstance(error, errors.ApiError):
+        return f"The server could not do this ({error})."
+    return "Something went wrong."

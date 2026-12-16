@@ -23,10 +23,26 @@ the CSS variables; they matter only for host screenshots.
 
 # Window
 
-An `AdwApplicationWindow` with a header bar (main menu: Report a
-Problem…, About) and an `AdwStatusPage` "Not Set Up". Minimum size
+An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 360×294, default 360×720. Checked at 360×720 and 1000×700 with
-`scripts/screenshot.sh`. The setup pages come with the account issues.
+`scripts/screenshot.sh`.
+
+# Setup
+
+- **Welcome** (`ui/welcome.py`): status page "Find This Phone"; bottom
+  bar with the pill **Create Free Account** (suggested-action, caption
+  "on server.fmd-foss.org, run by the FMD team") and the flat **Use
+  Own Server** ([decision](decisions/hosted-server-suggested.md)).
+- **Account** (`ui/account_page.py`), pushed: linked toggle **New
+  Account** / **Existing Account**; for the free account a group with
+  the host, the policy summary and a **Usage Policy** link row; for an
+  own server a **Server Address** row and, when creating, **Registration
+  Token (If Required)**. The action button sits in the bottom bar.
+  Errors show in a wrapping caption under the form with the row marked
+  `error` (phosh-toolkit's `FormMessage` is not in toolkit v0.9.1).
+- **Ready** (`ui/ready.py`): account and host, **Log Out**. Log out
+  forgets the keys and the saved account; the account stays on the
+  server.
 
 # Service mode
 
