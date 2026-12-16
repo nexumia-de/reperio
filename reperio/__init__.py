@@ -3,4 +3,4 @@
 APP_ID = "de.nexumia.Reperio"
 APP_NAME = "Find My Device"
 REPO = "nexumia-de/reperio"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
