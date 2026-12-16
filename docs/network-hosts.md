@@ -12,7 +12,7 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 |---|---|
 | the user's FMD Server | everything; `server.fmd-foss.org` when the user takes the suggested free account |
 | `fmd-foss.org` | only in the browser: the hosted server's usage policy, linked from the setup page |
-| the user's push server | wake-up, if push is used ([Linux mapping](linux-mapping.md#wake-up)) |
+| none for push | the distributor (e.g. KUnifiedPush) holds the push server connection; FMD Server posts to the endpoint's host ([Linux mapping](linux-mapping.md#wake-up)) |
 | a geolocation service | only for `locate cell`, if implemented |
 
 Reperio has no host of its own; it suggests the FMD team's server

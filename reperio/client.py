@@ -1,6 +1,8 @@
 """The device client for the application: starts the Service for the
 saved account, keeps the autostart entry in step, and logs out under
-the loop's lock (issue #29). Listeners are called on the GLib main loop
+the loop's lock (issue #29). With a session bus it also runs the Push
+setting (device/wakeup/unifiedpush/push.py) and is the handler of the
+UnifiedPush connector the application exports. Listeners are called on the GLib main loop
 whenever the state changes."""
 import logging
 import os
@@ -13,12 +15,14 @@ from phosh_toolkit.settings import app_dir
 from reperio import APP_ID
 from reperio.device.commands import defaults
 from reperio.device.service import Service
+from reperio.device.wakeup.unifiedpush.push import Push
 from reperio.device.state import State
 from reperio.fmd.account import Account
 from reperio.fmd.api import Api
 from reperio.fmd.keys import KeyStore
 from reperio.setup import autostart
 from reperio.setup import config as setup_config
+from reperio.setup import push_config
 from reperio.setup.config import AccountConfig
 
 log = logging.getLogger(__name__)
@@ -26,15 +30,22 @@ log = logging.getLogger(__name__)
 
 class Client:
     def __init__(self, store=None, keys=None, registry=None,
-                 state_path=None, service_cls=Service, home=None):
+                 state_path=None, service_cls=Service, home=None,
+                 bus=None, service_name=APP_ID, push_store=None,
+                 push_cls=Push):
         self._store = store or setup_config.store()
         self._keys = keys or KeyStore()
         self._registry = registry
         self._state_path = state_path
         self._service_cls = service_cls
         self._home = home
+        self._bus = bus
+        self._service_name = service_name
+        self._push_store = push_store
+        self._push_cls = push_cls
         self._listeners = []
         self.service = None
+        self.push = None
         self.config = None
 
     def connect(self, listener):
@@ -77,10 +88,43 @@ class Client:
         self.service = self._service_cls(account, registry, State(path),
                                          notify=self._changed)
         self.service.start()
+        self._start_push(account)
         if (not autostart.enabled(self._home)
                 and not autostart.enable(self._home)):
             log.warning("the autostart entry could not be written")
         self._changed()
+
+    def _start_push(self, account):
+        if self._bus is None:
+            return
+        service = self.service
+
+        def upload(url):
+            with service.loop.lock:
+                account.call(account.api.set_push_url, url)
+        self.push = self._push_cls(
+            self._bus, self._service_name, upload, service.wake,
+            self._push_store or push_config.store(), notify=self._changed)
+        service.after_check = self.push.sync
+        self.push.start()
+
+    def set_push_choice(self, choice):
+        if self.push is not None:
+            self.push.set_choice(choice)
+
+    # The UnifiedPush connector's handler (main loop)
+
+    def new_endpoint(self, token, endpoint):
+        if self.push is not None:
+            self.push.new_endpoint(token, endpoint)
+
+    def unregistered(self, token):
+        if self.push is not None:
+            self.push.unregistered(token)
+
+    def message(self, token):
+        if self.push is not None:
+            self.push.message(token)
 
     def start_saved(self, done=None):
         """Read the saved account in a worker and start when there is one."""
@@ -95,6 +139,7 @@ class Client:
         """Stop, remove the autostart entry, forget the account here and
         revoke its session on the server (worker thread)."""
         service, self.service = self.service, None
+        push, self.push = self.push, None
         config, self.config = self.config, None
         autostart.disable(self._home)
         self._store.save(AccountConfig())
@@ -102,6 +147,8 @@ class Client:
         def work():
             if service is not None:
                 service.stop()
+                if push is not None:
+                    push.forget()
                 with service.loop.lock:
                     service.account.logout()
             elif config is not None:

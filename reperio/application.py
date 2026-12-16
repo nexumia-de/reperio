@@ -1,7 +1,10 @@
 """The Adw.Application: shows the window on activation and, with
 --service (the autostart entry), stays alive without a window
 (Gio.Application.hold). Once an account is set up the device client
-runs in this process; closing the window does not stop it."""
+runs in this process; closing the window does not stop it. The
+UnifiedPush connector is exported while the app registers on the
+session bus, before it owns its name, so a distributor that starts the
+app by D-Bus activation finds it (data/de.nexumia.Reperio.service)."""
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -12,6 +15,7 @@ from phosh_toolkit import feedback, release_notes  # noqa: E402
 
 from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
 from reperio.client import Client  # noqa: E402
+from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
 from reperio.ui.style import load_css  # noqa: E402
 from reperio.ui.window import Window  # noqa: E402
 
@@ -28,6 +32,8 @@ class Application(Adw.Application):
         self._held = False
         self.client = None
         self._quiet_start = False
+        self._bus = None
+        self._connector_ids = []
 
     def do_handle_local_options(self, options):
         if options.contains("service") and not self._held:
@@ -36,6 +42,34 @@ class Application(Adw.Application):
             self._quiet_start = True
         return -1
 
+    def do_dbus_register(self, connection, object_path):
+        if not Adw.Application.do_dbus_register(self, connection,
+                                                object_path):
+            return False
+        self._bus = connection
+        self._connector_ids = connector.export(connection, self)
+        return True
+
+    def do_dbus_unregister(self, connection, object_path):
+        connector.unexport(connection, self._connector_ids)
+        self._connector_ids = []
+        Adw.Application.do_dbus_unregister(self, connection, object_path)
+
+    # The connector's handler; calls before the client exists are lost,
+    # but the client registers and checks at once when it starts.
+
+    def new_endpoint(self, token, endpoint):
+        if self.client is not None:
+            self.client.new_endpoint(token, endpoint)
+
+    def unregistered(self, token):
+        if self.client is not None:
+            self.client.unregistered(token)
+
+    def message(self, token):
+        if self.client is not None:
+            self.client.message(token)
+
     def do_startup(self):
         Adw.Application.do_startup(self)
         load_css()
@@ -43,7 +77,8 @@ class Application(Adw.Application):
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._show_about)
         self.add_action(about)
-        self.client = Client()
+        self.client = Client(bus=self._bus,
+                             service_name=self.get_application_id())
         self.client.connect(self._client_changed)
         self.client.start_saved(self._saved_read)
 

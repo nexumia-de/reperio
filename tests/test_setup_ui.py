@@ -54,6 +54,38 @@ class FakeService:
     def stop(self):
         self.stopped = True
 
+    def wake(self):
+        pass
+
+
+class FakePush:
+    def __init__(self, bus, service_name, upload, wake, store, notify=None):
+        self.service_name = service_name
+        self.choice = "auto"
+        self.started = self.forgotten = False
+        self.chosen = []
+
+    def start(self):
+        self.started = True
+
+    def sync(self):
+        pass
+
+    def choices(self):
+        return [("auto", "Automatic"),
+                ("org.unifiedpush.Distributor.kde", "KUnifiedPush"),
+                ("off", "Off")]
+
+    def status(self):
+        return "KUnifiedPush · unifiedpush.kde.org"
+
+    def set_choice(self, choice):
+        self.chosen.append(choice)
+        self.choice = choice
+
+    def forget(self):
+        self.forgotten = True
+
 
 @pytest.fixture
 def app():
@@ -73,7 +105,8 @@ def test_flow(tmp_path, monkeypatch, app):
     store = setup_config.store(tmp_path / "account.json")
     client = Client(store, keys, registry=Registry(),
                     state_path=tmp_path / "device.json",
-                    service_cls=FakeService, home=tmp_path)
+                    service_cls=FakeService, home=tmp_path,
+                    bus=object(), push_cls=FakePush)
     win = window_module.Window(None, store=store, keys=keys, client=client)
     nav = win._nav
     wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
@@ -98,12 +131,23 @@ def test_flow(tmp_path, monkeypatch, app):
     assert client.service.started
     assert (tmp_path / ".config" / "autostart").is_dir()
 
+    push = client.push
+    assert push.started and push.service_name == "de.nexumia.Reperio"
+    assert client.service.after_check == push.sync
+    row = nav.get_visible_page()._push
+    assert row.get_visible() and row.get_selected() == 0
+    assert row.get_subtitle() == "KUnifiedPush · unifiedpush.kde.org"
+    assert row.get_model().get_string(1) == "KUnifiedPush"
+    row.set_selected(2)
+    assert push.chosen == ["off"]
+
     service = client.service
     win._log_out()
     assert isinstance(nav.get_visible_page(), WelcomePage)
     assert not store.load().complete
     wait_for(lambda: service.account.logged_out)
     assert service.stopped and client.service is None
+    assert push.forgotten and client.push is None
     win.destroy()
 
 

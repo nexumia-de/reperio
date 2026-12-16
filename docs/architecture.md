@@ -43,7 +43,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
 | `device/state.py` | the last accepted command time in a small JSON file |
-| `device/wakeup/` | `poll.py`, later `unifiedpush.py` or `ntfy.py`; each only says "check now" |
+| `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/parser.py` | command line to command and arguments |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or log in, error texts. No GTK |
@@ -134,6 +134,12 @@ interval. An unexpected exception is logged by type and waits the
 maximum. `Poller.run(stop)` blocks in a thread of its own on a
 `threading.Event`; it uses no GLib, and since a cycle blocks (HTTP,
 later a GPS fix) it needs that thread anyway.
+
+A push calls `Service.wake()`: a check in a thread of its own; a wake
+during that check runs one more check after it. Checks of the poller
+and of wakes are serialised by the loop's lock. After each good check
+`Service.after_check` lets the Push setting retry a failed upload of
+the push URL.
 
 # Secrets
 

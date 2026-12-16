@@ -1,6 +1,7 @@
 """The state page once the phone has an account: whether the device
 client reaches the server, which commands this phone can run and why
-not, server messages, tests for locate and ring, and Log Out
+not, the Push setting, server messages, tests for locate and ring, and
+Log Out
 (docs/architecture.md, "UI")."""
 import time
 
@@ -44,6 +45,15 @@ class ReadyPage(Adw.NavigationPage):
         account.add(self._contact)
         self._autostart = _row("Starts at Login", "")
         account.add(self._autostart)
+        # Push: Automatic, each UnifiedPush distributor found, Off
+        # (device/wakeup/unifiedpush/push.py).
+        self._push_keys = []
+        self._filling = False
+        self._push_model = Gtk.StringList()
+        self._push = Adw.ComboRow(title="Push", model=self._push_model,
+                                  visible=False)
+        self._push.connect("notify::selected", self._push_selected)
+        account.add(self._push)
         open_web = Adw.ActionRow(title="Open Web Interface", activatable=True)
         open_web.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
         open_web.connect("activated", self._open_web)
@@ -112,8 +122,35 @@ class ReadyPage(Adw.NavigationPage):
         self._autostart.set_subtitle(
             "Yes, it runs in the background" if self._autostart_enabled()
             else "No, the autostart entry could not be written")
+        self._fill_push()
         self._fill_commands(service)
         self._fill_messages(service)
+
+    def _fill_push(self):
+        push = getattr(self._client, "push", None)
+        self._push.set_visible(push is not None)
+        if push is None:
+            return
+        choices = push.choices()
+        keys = [key for key, _label in choices]
+        self._filling = True
+        try:
+            if keys != self._push_keys:
+                self._push_keys = keys
+                self._push_model.splice(0, self._push_model.get_n_items(),
+                                        [label for _key, label in choices])
+            if push.choice in keys:
+                self._push.set_selected(keys.index(push.choice))
+        finally:
+            self._filling = False
+        self._push.set_subtitle(_escape(push.status()))
+
+    def _push_selected(self, *_):
+        if self._filling:
+            return
+        index = self._push.get_selected()
+        if 0 <= index < len(self._push_keys):
+            self._client.set_push_choice(self._push_keys[index])
 
     def _autostart_enabled(self):
         home = getattr(self._client, "_home", None)

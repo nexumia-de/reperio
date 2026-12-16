@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=de.nexumia.Reperio
+Exec=/app/bin/reperio --service
