@@ -66,6 +66,8 @@ class Service:
         """A check now in a thread of its own, e.g. after a push. A wake
         during that check runs one more check after it, so a command
         posted meanwhile is not left for the next poll."""
+        if self._stop.is_set():
+            return
         with self._waking:
             if self._wake_running:
                 self._wake_again = True

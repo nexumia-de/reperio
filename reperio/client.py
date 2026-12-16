@@ -32,7 +32,7 @@ class Client:
     def __init__(self, store=None, keys=None, registry=None,
                  state_path=None, service_cls=Service, home=None,
                  bus=None, service_name=APP_ID, push_store=None,
-                 push_cls=Push):
+                 push_cls=Push, ring_changed=None):
         self._store = store or setup_config.store()
         self._keys = keys or KeyStore()
         self._registry = registry
@@ -43,6 +43,7 @@ class Client:
         self._service_name = service_name
         self._push_store = push_store
         self._push_cls = push_cls
+        self.ring_changed = ring_changed
         self._listeners = []
         self.service = None
         self.push = None
@@ -83,7 +84,8 @@ class Client:
         self.config = config
         account = Account(Api(config.server), config.username, self._keys)
         registry = self._registry or defaults.registry(
-            os.environ.get("FLATPAK_ID") or APP_ID)
+            os.environ.get("FLATPAK_ID") or APP_ID,
+            ring_changed=self._ring_changed)
         path = self._state_path or app_dir("data", APP_ID) / "device.json"
         self.service = self._service_cls(account, registry, State(path),
                                          notify=self._changed)
@@ -157,6 +159,16 @@ class Client:
             else:
                 self._keys.clear()
         tasks.run(work, lambda *_: (done and done(), self._emit()))
+
+    def _ring_changed(self, ringing):
+        if self.ring_changed is not None:
+            self.ring_changed(ringing)
+
+    def stop_ring(self):
+        """End a ring command early (worker thread: it calls D-Bus)."""
+        ring = self.service and self.service.commands.get("ring")
+        if ring is not None:
+            tasks.run(ring.stop, lambda *_: None)
 
     def check_now(self, done=None):
         if self.service is not None:

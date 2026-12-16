@@ -145,3 +145,13 @@ def test_lock_locks_and_ignores_the_message():
     assert Lock(screensaver).run(("Please call me",)) is None
     assert screensaver.locked == 1
     assert not Lock(ScreenSaver(False)).available()[0]
+
+
+def test_ring_tells_when_it_starts_and_ends():
+    changes = []
+    ring = Ring(Feedback(), timer=Timer, on_change=changes.append)
+    ring.run(())
+    ring.stop()
+    ring.run(())
+    Timer.made[-1].fn()
+    assert changes == [True, False, True, False]
