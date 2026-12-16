@@ -77,14 +77,50 @@ def test_ring_seconds_as_upstream(args, expected):
     assert seconds(args) == expected
 
 
-def test_ring_triggers_and_stops():
-    feedback = Feedback()
-    ring = Ring(feedback)
+class Volume:
+    def __init__(self):
+        self.calls = []
+
+    def raise_full(self):
+        self.calls.append("raise")
+
+    def restore(self):
+        self.calls.append("restore")
+
+
+class Timer:
+    made = []
+
+    def __init__(self, delay, fn):
+        self.delay, self.fn, self.cancelled = delay, fn, False
+        Timer.made.append(self)
+
+    def start(self):
+        pass
+
+    def cancel(self):
+        self.cancelled = True
+
+
+def test_ring_triggers_loud_and_stops():
+    feedback, volume = Feedback(), Volume()
+    ring = Ring(feedback, volume, timer=Timer)
     assert ring.available() == (True, "")
     assert ring.run(("long",)) is None
+    assert volume.calls == ["raise"] and Timer.made[-1].delay == 182
     ring.stop()
     ring.stop()
     assert feedback.triggered == [180] and feedback.stopped == [42]
+    assert Timer.made[-1].cancelled
+    assert volume.calls == ["raise", "restore", "restore"]
+
+
+def test_ring_restores_the_volume_when_it_ends():
+    volume = Volume()
+    ring = Ring(Feedback(), volume, timer=Timer)
+    ring.run(())
+    Timer.made[-1].fn()
+    assert volume.calls == ["raise", "restore"]
 
 
 def test_ring_unavailable_without_feedbackd():
