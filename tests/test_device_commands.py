@@ -1,10 +1,14 @@
-"""device/commands: locate, ring, lock on fakes of their services."""
+"""device/commands: locate, ring, lock, flash, ringermode and the on/off
+switches on fakes of their services."""
 import pytest
 
 from reperio.device.commands import locate as locate_module
+from reperio.device.commands.flash import Flash
 from reperio.device.commands.locate import Locate
 from reperio.device.commands.lock import Lock
 from reperio.device.commands.ring import Ring, seconds
+from reperio.device.commands.ringermode import RingerMode
+from reperio.device.commands.switch import Switch
 from reperio.platform.location import Fix
 
 
@@ -155,3 +159,80 @@ def test_ring_tells_when_it_starts_and_ends():
     ring.run(())
     Timer.made[-1].fn()
     assert changes == [True, False, True, False]
+
+
+class Torch:
+    def __init__(self, available=True, brightness=0):
+        self._available = available
+        self._brightness = brightness
+        self.levels = []
+
+    def available(self):
+        return self._available
+
+    def brightness(self):
+        return self._brightness
+
+    def max_brightness(self):
+        return 255
+
+    def set(self, value):
+        self.levels.append(value)
+
+
+def test_flash_blinks_ten_times_and_restores():
+    torch = Torch(brightness=40)
+    sleeps = []
+    assert Flash(torch, sleeps.append).run(()) is None
+    assert torch.levels == [255, 0] * 10 + [40]
+    assert sum(sleeps) == 10
+
+
+def test_flash_restores_after_a_failure():
+    class Failing(Torch):
+        def set(self, value):
+            super().set(value)
+            if len(self.levels) == 1:
+                raise OSError("no")
+    torch = Failing(brightness=7)
+    with pytest.raises(OSError):
+        Flash(torch, lambda s: None).run(())
+    assert torch.levels == [255, 7]
+
+
+def test_flash_unavailable_without_torch():
+    ok, reason = Flash(Torch(available=False)).available()
+    assert not ok and reason
+
+
+class Target:
+    def __init__(self, available=True):
+        self._available = available
+        self.values = []
+
+    def available(self):
+        return self._available
+
+    def set(self, value):
+        self.values.append(value)
+
+
+def test_ringermode_maps_to_feedbackd_profiles():
+    profile = Target()
+    command = RingerMode(profile)
+    for mode in ("normal", "vibrate", "silent"):
+        command.run((mode,))
+    command.run(())
+    assert profile.values == ["full", "quiet", "silent"]
+    assert not RingerMode(Target(False)).available()[0]
+
+
+def test_switch_on_off_and_query():
+    target = Target()
+    command = Switch(target, "missing")
+    command.run(("on",))
+    command.run(("off",))
+    assert command.run(()) is None
+    assert target.values == [True, False]
+    assert command.available() == (True, "")
+    assert Switch(Target(False), "missing").available() == (False, "missing")
