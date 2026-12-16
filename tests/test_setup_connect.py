@@ -62,7 +62,7 @@ def test_invalid_username_before_any_request(fake_fmd):
 @pytest.mark.parametrize("error, create, words", [
     (errors.NetworkError("dns"), True, "could not be reached"),
     (errors.Locked(), False, "locked"),
-    (errors.ServerFailure("FMD Server answered 500"), True, "500"),
+    (errors.ServerFailure("FMD Server answered 500"), True, "could not do this"),
     (RuntimeError("bug"), True, "Something went wrong"),
 ])
 def test_describe(error, create, words):

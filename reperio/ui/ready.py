@@ -70,11 +70,17 @@ class ReadyPage(Adw.NavigationPage):
         view.add_top_bar(self.autostart_banner)
         self.set_child(view)
 
-        if client is not None:
-            self._listener = client.connect(self._refresh)
-            self.connect("unrealize", self._on_unrealize)
+        self._timer = 0
+        self.connect("realize", self._on_realize)
+        self.connect("unrealize", self._on_unrealize)
+        self._on_realize()
+
+    def _on_realize(self, *_):
+        if self._client is not None and self._listener is None:
+            self._listener = self._client.connect(self._refresh)
+        if not self._timer:
+            self._timer = GLib.timeout_add_seconds(30, self._tick)
         self._refresh()
-        self._timer = GLib.timeout_add_seconds(30, self._tick)
 
     def _on_unrealize(self, *_):
         if self._listener is not None:

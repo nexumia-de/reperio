@@ -82,6 +82,9 @@ class Window(Adw.ApplicationWindow):
                 title="The account could not be saved on this phone"))
             return
         self._client.start(config)
+        if self._preferences is not None:
+            # Opened without an account: it lacks the account groups.
+            self._preferences.force_close()
         self._show_ready(config)
 
     def _show_ready(self, config):
@@ -91,6 +94,9 @@ class Window(Adw.ApplicationWindow):
         self._nav.replace([ready])
 
     def show_preferences(self):
+        if self._preferences is not None:
+            self._preferences.present(self)
+            return self._preferences
         dialog = PreferencesDialog(self._appearance, self._client)
         dialog.connect("sign-out", self._confirm_sign_out)
         dialog.connect("closed", self._preferences_closed)

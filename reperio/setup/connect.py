@@ -1,10 +1,14 @@
 """The step behind the setup form: create an account on an FMD Server or
 sign in to an existing one, and say in words what went wrong. Blocks
 (Argon2id, HTTP): run it in a worker thread. No GTK."""
+import logging
+
 from reperio.fmd import errors
 from reperio.fmd.account import Account, AccountError
 from reperio.fmd.api import Api
 from reperio.fmd.keys import KeyStore
+
+log = logging.getLogger(__name__)
 
 
 def connect(server, username, passphrase, create, registration_token="",
@@ -40,5 +44,6 @@ def describe(error, create):
         return ("This account is locked after too many failed sign-ins. "
                 "Try again later.")
     if isinstance(error, errors.ApiError):
-        return f"The server could not do this ({error})"
+        log.warning("the server refused: %s", error)
+        return "The server could not do this"
     return "Something went wrong"
