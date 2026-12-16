@@ -1,5 +1,7 @@
 """The Adw.Application: shows the window on activation and, with
---service, stays alive without a window (Gio.Application.hold)."""
+--service (the autostart entry), stays alive without a window
+(Gio.Application.hold). Once an account is set up the device client
+runs in this process; closing the window does not stop it."""
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -9,6 +11,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from phosh_toolkit import feedback, release_notes  # noqa: E402
 
 from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
+from reperio.client import Client  # noqa: E402
 from reperio.ui.style import load_css  # noqa: E402
 from reperio.ui.window import Window  # noqa: E402
 
@@ -23,11 +26,14 @@ class Application(Adw.Application):
                              GLib.OptionArg.NONE,
                              "Run without a window until stopped", None)
         self._held = False
+        self.client = None
+        self._quiet_start = False
 
     def do_handle_local_options(self, options):
         if options.contains("service") and not self._held:
             self.hold()
             self._held = True
+            self._quiet_start = True
         return -1
 
     def do_startup(self):
@@ -37,9 +43,32 @@ class Application(Adw.Application):
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._show_about)
         self.add_action(about)
+        self.client = Client()
+        self.client.connect(self._client_changed)
+        self.client.start_saved(self._saved_read)
 
     def do_activate(self):
+        if self._quiet_start:  # the autostart entry: no window
+            self._quiet_start = False
+            return
         (self.props.active_window or Window(self)).present()
+
+    def _saved_read(self, config):
+        # Started at login without an account: nothing to do.
+        if config is None and self._held:
+            self._held = False
+            self.release()
+
+    def _client_changed(self):
+        # Keep the process (and the device client) alive without a
+        # window while an account is set up; let it end after log out.
+        running = self.client.service is not None
+        if running and not self._held:
+            self.hold()
+            self._held = True
+        elif not running and self._held:
+            self._held = False
+            self.release()
 
     def _show_about(self, *_):
         dialog = Adw.AboutDialog(

@@ -8,23 +8,23 @@ from phosh_toolkit import tasks
 from phosh_toolkit.widgets import loading_page
 
 from reperio import APP_NAME
-from reperio.fmd.account import Account
-from reperio.fmd.api import Api
+from reperio.client import Client
 from reperio.fmd.keys import KeyStore
 from reperio.setup import config as setup_config
-from reperio.setup.config import AccountConfig
 from reperio.ui.account_page import AccountPage
 from reperio.ui.ready import ReadyPage
 from reperio.ui.welcome import WelcomePage
 
 
 class Window(Adw.ApplicationWindow):
-    def __init__(self, app, store=None, keys=None):
+    def __init__(self, app, store=None, keys=None, client=None):
         super().__init__(application=app, title=APP_NAME)
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
         self._store = store or setup_config.store()
         self._keys = keys or KeyStore()
+        self._client = client or getattr(app, "client", None) or Client(
+            self._store, self._keys)
         self._nav = Adw.NavigationView()
         self._toasts = Adw.ToastOverlay(child=self._nav)
         self.set_content(self._toasts)
@@ -42,15 +42,11 @@ class Window(Adw.ApplicationWindow):
     # State
 
     def _read_state(self):
-        config = self._store.load()
-        if not config.complete:
-            return None
-        has_keys = (self._keys.master_key() is not None
-                    and self._keys.password_key() is not None)
-        return config if has_keys else None
+        return self._client.read_config()
 
     def _state_read(self, config, error):
         if config is not None:
+            self._client.start(config)
             self._show_ready(config)
         else:
             self._show_welcome()
@@ -75,15 +71,33 @@ class Window(Adw.ApplicationWindow):
             self._toasts.add_toast(Adw.Toast(
                 title="The account could not be saved on this phone"))
             return
+        self._client.start(config)
         self._show_ready(config)
 
     def _show_ready(self, config):
-        ready = ReadyPage(config, self._menu_button())
-        ready.connect("log-out", lambda *_: self._log_out(config))
+        ready = ReadyPage(config, self._menu_button(), self._client)
+        ready.connect("log-out", self._confirm_log_out)
+        ready.connect("toast", lambda _page, text: self._toasts.add_toast(
+            Adw.Toast(title=text)))
         self._nav.replace([ready])
 
-    def _log_out(self, config):
-        account = Account(Api(config.server), config.username, self._keys)
-        tasks.run(account.logout)
-        self._store.save(AccountConfig())
+    def _confirm_log_out(self, *_):
+        dialog = Adw.AlertDialog(
+            heading="Log Out?",
+            body=("This phone can then no longer be found. The account "
+                  "stays on the server."))
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("log-out", "Log Out")
+        dialog.set_response_appearance("log-out",
+                                       Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._log_out_response)
+        dialog.present(self)
+
+    def _log_out_response(self, _dialog, response):
+        if response == "log-out":
+            self._log_out()
+
+    def _log_out(self):
+        self._client.log_out()
         self._show_welcome()

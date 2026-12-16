@@ -30,11 +30,11 @@ done by an agent session with access to the phone, as for the
 
 | Command | Mechanism on Phosh | Flatpak permission | State |
 |---|---|---|---|
-| `locate` | GeoClue; in the toolkit through the XDG location portal (`phosh_toolkit.location`)[^toolkit-location] | none through the portal | portal works in other apps; use **without an open window** is assumed, see below |
-| `locate last` | last fix kept by the service | none | design |
+| `locate` | GeoClue through the XDG location portal (`phosh_toolkit.location`)[^toolkit-location], started on the main loop with no parent window (`reperio/platform/location.py`); best fix within 90 s, earlier at 30 m or the `acc=` value; provider `geoclue` | none through the portal | built; the portal (version 1) is on the phone (2026-12-16); a fix without a window after the grant by **Test** is to be confirmed on the phone |
+| `locate last` | last fix kept by the service (memory only), provider `geoclue (last)`; also the answer when no new fix comes | none | built |
 | `locate cell` | cell id from ModemManager, lookup at a geolocation service | system bus: ModemManager | assumed |
-| `ring` | play a sound at full volume regardless of silent mode; feedbackd or PipeWire/GStreamer | PulseAudio socket; session bus for feedbackd | assumed; overriding the silent profile and the volume is the open part |
-| `lock` | ask the shell to lock (`org.gnome.ScreenSaver.Lock` on the session bus, or logind's `Lock`) | talk name of the interface | assumed that Phosh serves one of them |
+| `ring` | feedbackd `TriggerFeedback` with event `alarm-clock-elapsed` (PipeWire role Alarm) and the hint `important` | `--talk-name=org.sigxcpu.Feedback` | built. feedbackd 0.8.11 honours `important` only for app ids in the setting `org.sigxcpu.feedbackd allow-important`; otherwise the global profile (`quiet` on the phone) wins and it only vibrates (`fbd-feedback-manager.c` `fbd_feedback_manager_get_effective_level` at v0.8.11). A muted output stays silent |
+| `lock` | `org.gnome.ScreenSaver.Lock` on the session bus | `--talk-name=org.gnome.ScreenSaver` | built; Phosh owns `org.gnome.ScreenSaver` (checked 2026-12-16) |
 | `lock <msg>` | no known way to put a text on Phosh's lock screen | - | not available; a notification could carry the text |
 | `stats` | NetworkManager over D-Bus: addresses, Wi-Fi scan | system bus: NetworkManager | assumed |
 | `bluetooth`, `gps`, `nodisturb`, `ringermode` | BlueZ / rfkill, GeoClue or location setting, Phosh/feedbackd profile | system and session bus | assumed, later |
@@ -88,7 +88,9 @@ server sends each push once with a 10 s timeout.
 
 ## Suspend
 
-A phone in suspend holds no connection and runs no timer. Android wakes
+A phone in suspend holds no connection and runs no timer. On the
+owner's Fairphone 6 idle suspend is off (2026-12-16), so polling every
+5 minutes reaches it whenever it has a network. Android wakes
 for push through the modem; whether the Fairphone under postmarketOS
 suspends at all, and whether network traffic wakes it, is **not
 known** here. This decides how useful options A to C are and must be
@@ -99,11 +101,17 @@ makes the SMS transport the most reliable channel for a sleeping phone.
 
 The device client must run from login without a window.
 
-- XDG Background portal: ask for autostart and background running
-  (assumed to work under Phosh; verify).
+- The XDG Background portal is **not offered under Phosh**: the phone
+  (2026-12-16, xdg-desktop-portal 1.22.1, xdg-desktop-portal-phosh
+  0.58.0) has no `org.freedesktop.portal.Background`, the portals
+  config sets `Background=none`. Reperio therefore writes its own XDG
+  autostart entry `~/.config/autostart/<app id>.desktop`
+  (`reperio/setup/autostart.py`, `--filesystem=xdg-config/autostart:create`)
+  when an account is set up and removes it at log out.
 - One process: the GTK application with `Gio.Application.hold()`,
-  started with `--gapplication-service` by the autostart entry; the
-  window is opened on demand. No separate daemon binary.
+  started with `--service` by the autostart entry (no window); the
+  window is opened on demand and closing it does not stop the client.
+  No separate daemon binary.
 - A stop of the service (crash, update, user closed it) must be visible:
   the window shows "last contact", and the server-side "last seen" tells
   the owner in the web interface.

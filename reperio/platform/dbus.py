@@ -1,0 +1,59 @@
+"""Synchronous D-Bus calls for the worker thread the device loop runs in
+(Gio's sync calls are safe there). Every error of the bus becomes
+DBusUnavailable, so a command never shows a D-Bus message to the user."""
+from gi.repository import Gio, GLib
+
+TIMEOUT_MS = 5000
+
+
+class DBusUnavailable(Exception):
+    """The service is not there, refused, or did not answer."""
+
+
+class Bus:
+    """One bus (Gio.BusType.SESSION or SYSTEM), connected on first use."""
+
+    def __init__(self, bus_type):
+        self._type = bus_type
+        self._connection = None
+
+    def _get(self):
+        if self._connection is None:
+            try:
+                self._connection = Gio.bus_get_sync(self._type, None)
+            except GLib.Error as error:
+                raise DBusUnavailable(error.message) from None
+        return self._connection
+
+    def has_owner(self, name):
+        """Whether `name` is on the bus now (inside the Flatpak only names
+        the manifest lets the app see)."""
+        try:
+            reply = self.call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                              "org.freedesktop.DBus", "NameHasOwner",
+                              GLib.Variant("(s)", (name,)))
+        except DBusUnavailable:
+            return False
+        return bool(reply[0])
+
+    def call(self, name, path, interface, method, args=None):
+        """The reply unpacked to Python values (a tuple)."""
+        try:
+            reply = self._get().call_sync(
+                name, path, interface, method, args, None,
+                Gio.DBusCallFlags.NONE, TIMEOUT_MS, None)
+        except GLib.Error as error:
+            raise DBusUnavailable(error.message) from None
+        return reply.unpack() if reply is not None else ()
+
+    def get_property(self, name, path, interface, prop):
+        return self.call(name, path, "org.freedesktop.DBus.Properties", "Get",
+                         GLib.Variant("(ss)", (interface, prop)))[0]
+
+
+def session():
+    return Bus(Gio.BusType.SESSION)
+
+
+def system():
+    return Bus(Gio.BusType.SYSTEM)
