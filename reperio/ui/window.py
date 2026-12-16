@@ -85,6 +85,7 @@ class Window(Adw.ApplicationWindow):
         if self._preferences is not None:
             # Opened without an account: it lacks the account groups.
             self._preferences.force_close()
+            self._preferences = None
         self._show_ready(config)
 
     def _show_ready(self, config):
@@ -128,5 +129,6 @@ class Window(Adw.ApplicationWindow):
     def sign_out(self):
         if self._preferences is not None:
             self._preferences.force_close()
+            self._preferences = None
         self._client.log_out()
         self._show_welcome()
