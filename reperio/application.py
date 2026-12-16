@@ -12,6 +12,7 @@ from phosh_toolkit import feedback, release_notes  # noqa: E402
 
 from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
 from reperio.client import Client  # noqa: E402
+from reperio.platform.ring_notice import RingNotice  # noqa: E402
 from reperio.ui.style import load_css  # noqa: E402
 from reperio.ui.window import Window  # noqa: E402
 
@@ -44,6 +45,8 @@ class Application(Adw.Application):
         about.connect("activate", self._show_about)
         self.add_action(about)
         self.client = Client()
+        notice = RingNotice(self, self.client.stop_ring)
+        self.client.ring_changed = notice.changed
         self.client.connect(self._client_changed)
         self.client.start_saved(self._saved_read)
 
