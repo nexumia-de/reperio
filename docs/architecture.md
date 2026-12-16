@@ -67,15 +67,21 @@ As built (`device/commands/__init__.py`): a command is any object with
 not blocking, and `run(args)` answering a list of `items.Location` or
 `items.Picture` (or nothing); `args` is the tuple of
 `device/parser.py`. `Registry.register(name, command)` takes only names
-the parser knows, `status()` gives the state page its list. No command
-is registered yet: `locate` and `ring` are issue #13.
+the parser knows, `status()` gives the state page its list.
+`device/commands/defaults.py` registers `locate`, `ring` and `lock`
+on the services in `reperio/platform/` (D-Bus calls from the worker
+thread, the location portal on the main loop); which mechanism each
+uses and what was checked on the phone is in
+[Linux mapping](linux-mapping.md#commands).
 
 # Device loop
 
 As built (`device/loop.py`, `device/wakeup/poll.py`); the wire side is
 in [protocol](fmd-server-protocol.md#replay-protection-for-commands).
-Nothing starts it yet: the application creates the `Loop` and the
-`Poller` once the setup page can make an account (issue #33).
+`device/service.py` (`Service`) owns the `Loop` and runs the `Poller` in
+a daemon thread; `reperio/client.py` (`Client`) starts it for the saved
+account, from the application at start-up and from the window after the
+setup, and logs out under `Loop.lock`.
 
 One cycle, `Loop.run_once()`:
 
@@ -110,8 +116,10 @@ Failures:
   closed, the code that changes the passphrase, logs out or deletes the
   account takes the same lock for that call, so no cycle runs beside
   it. Inside a cycle `Account.call` is used from one thread only.
-- Server messages (`GET /messages`) are not read by the loop; that and
-  starting the loop are issue #33.
+- After each good check `Service` reads the server messages
+  (`GET /messages`), keeps the last 20 for the state page and deletes
+  them on the server, as FMD Android does. An answer whose upload
+  failed is lost; the controller repeats the command.
 
 Logs hold item ids, the names of FMD's commands, the reason a command
 is unavailable and exception types. A command text that does not parse

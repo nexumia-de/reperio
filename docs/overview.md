@@ -67,15 +67,14 @@ and the one of the device it looks for.
 
 # State
 
-The app skeleton exists (roadmap goal 1, issue #6): package `reperio/`
-with empty `fmd/`, `device/` and `ui/`, an Adw application that opens a
-"Not Set Up" window and, with `reperio --service`, runs without a window
-(`Gio.Application.hold()`), Flatpak manifest, metadata, CI and ruleset
-([design](design.md)). The FMD client does not exist yet. Scope, licence
-and backend are [decided](decisions/scope-and-backend.md). The rest of
-this bundle was written from the upstream sources; nothing in it was
-tried against a running server or on the phone yet. Each concept says
-what is read from source and what is an assumption.
+Roadmap goal 1 and most of goal 2 are built: setup (create an account
+on the hosted server or log in), the device client running in the
+background from login (polling every 5 minutes), the commands `locate`,
+`ring` and `lock`, server messages and a state page with tests for
+locate and ring ([architecture](architecture.md),
+[Linux mapping](linux-mapping.md)). Not built: `stats` (FMD Server has
+no item type for its text answer), push wake-up (issue #5), SMS, the
+controller.
 
 [^fmd-readme]: FMD Android README.
 [^protocol]: FMD Server Protocol paper, sections 1, 4.3 and appendix A.

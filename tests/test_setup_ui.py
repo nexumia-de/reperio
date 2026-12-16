@@ -19,6 +19,10 @@ except (ImportError, ValueError) as error:
         raise
     pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
 
+import threading  # noqa: E402
+
+from reperio.client import Client  # noqa: E402
+from reperio.device.commands import Registry  # noqa: E402
 from reperio.fmd import errors  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
@@ -30,6 +34,25 @@ def wait_for(condition, seconds=5):
     while not condition():
         assert GLib.get_monotonic_time() < deadline, "timed out"
         context.iteration(False)
+
+
+class FakeService:
+    def __init__(self, account, commands, state, notify=None):
+        self.commands = commands
+        self.account = account
+        self.loop = type("Loop", (), {"lock": threading.Lock()})()
+        self.started = self.stopped = False
+        self.last_contact = None
+        self.problem = ""
+        self.messages = []
+        account.logged_out = False
+        account.logout = lambda: setattr(account, "logged_out", True)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
 
 
 @pytest.fixture
@@ -47,10 +70,11 @@ def test_flow(tmp_path, monkeypatch, app):
         keys.save(b"m" * 32, b"p" * 32)
 
     monkeypatch.setattr(account_page.connect, "connect", fake_connect)
-    monkeypatch.setattr(window_module.Account, "logout",
-                        lambda self: self._keys.clear())
     store = setup_config.store(tmp_path / "account.json")
-    win = window_module.Window(None, store=store, keys=keys)
+    client = Client(store, keys, registry=Registry(),
+                    state_path=tmp_path / "device.json",
+                    service_cls=FakeService, home=tmp_path)
+    win = window_module.Window(None, store=store, keys=keys, client=client)
     nav = win._nav
     wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
 
@@ -71,9 +95,15 @@ def test_flow(tmp_path, monkeypatch, app):
     assert calls == [(setup_config.HOSTED_SERVER, "alice", True, "")]
     assert store.load().username == "alice"
 
-    nav.get_visible_page().emit("log-out")
+    assert client.service.started
+    assert (tmp_path / ".config" / "autostart").is_dir()
+
+    service = client.service
+    win._log_out()
     assert isinstance(nav.get_visible_page(), WelcomePage)
     assert not store.load().complete
+    wait_for(lambda: service.account.logged_out)
+    assert service.stopped and client.service is None
     win.destroy()
 
 

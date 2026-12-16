@@ -1,0 +1,111 @@
+"""device/commands: locate, ring, lock on fakes of their services."""
+import pytest
+
+from reperio.device.commands import locate as locate_module
+from reperio.device.commands.locate import Locate
+from reperio.device.commands.lock import Lock
+from reperio.device.commands.ring import Ring, seconds
+from reperio.platform.location import Fix
+
+
+class Locator:
+    def __init__(self, fix=None, last=None):
+        self.fix = fix
+        self.last = last
+        self.asked = []
+
+    def locate(self, timeout=90, good_enough_m=30):
+        self.asked.append(good_enough_m)
+        if self.fix is not None:
+            self.last = self.fix
+        return self.fix
+
+
+def test_locate_answers_the_fix_with_battery():
+    locator = Locator(Fix(52.5, 13.4, 12.0, 1_700_000_000_000))
+    [answer] = Locate(locator, lambda: 81).run(())
+    assert (answer.lat, answer.lon, answer.accuracy) == (52.5, 13.4, 12.0)
+    assert answer.bat == 81 and answer.date == 1_700_000_000_000
+    assert answer.provider == locate_module.PROVIDER
+
+
+def test_locate_acc_sets_the_wanted_accuracy():
+    locator = Locator(Fix(1.0, 2.0, 5.0, 1))
+    Locate(locator, lambda: 50).run(("gps", "acc=10"))
+    assert locator.asked == [10]
+
+
+def test_locate_last_does_not_search():
+    locator = Locator(last=Fix(1.0, 2.0, 40.0, 7))
+    [answer] = Locate(locator, lambda: 50).run(("last",))
+    assert locator.asked == []
+    assert answer.provider == locate_module.PROVIDER_LAST
+
+
+def test_locate_falls_back_to_the_last_fix():
+    locator = Locator(fix=None, last=Fix(1.0, 2.0, 40.0, 7))
+    [answer] = Locate(locator, lambda: 50).run(())
+    assert answer.provider == locate_module.PROVIDER_LAST
+
+
+def test_locate_without_any_fix_fails():
+    with pytest.raises(LookupError):
+        Locate(Locator(), lambda: 50).run(())
+
+
+class Feedback:
+    def __init__(self, available=True):
+        self._available = available
+        self.triggered = []
+        self.stopped = []
+
+    def available(self):
+        return self._available
+
+    def trigger(self, secs):
+        self.triggered.append(secs)
+        return 42
+
+    def stop(self, event_id):
+        self.stopped.append(event_id)
+
+
+@pytest.mark.parametrize("args,expected", [
+    ((), 30), (("long",), 180), (("12",), 12), (("9999",), 300),
+    (("0",), 1)])
+def test_ring_seconds_as_upstream(args, expected):
+    assert seconds(args) == expected
+
+
+def test_ring_triggers_and_stops():
+    feedback = Feedback()
+    ring = Ring(feedback)
+    assert ring.available() == (True, "")
+    assert ring.run(("long",)) is None
+    ring.stop()
+    ring.stop()
+    assert feedback.triggered == [180] and feedback.stopped == [42]
+
+
+def test_ring_unavailable_without_feedbackd():
+    available, reason = Ring(Feedback(available=False)).available()
+    assert not available and "feedbackd" in reason
+
+
+class ScreenSaver:
+    def __init__(self, available=True):
+        self._available = available
+        self.locked = 0
+
+    def available(self):
+        return self._available
+
+    def lock(self):
+        self.locked += 1
+
+
+def test_lock_locks_and_ignores_the_message():
+    screensaver = ScreenSaver()
+    assert Lock(screensaver).run(("Please call me",)) is None
+    assert screensaver.locked == 1
+    assert not Lock(ScreenSaver(False)).available()[0]

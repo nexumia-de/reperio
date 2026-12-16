@@ -1,0 +1,116 @@
+"""The device client for the application: starts the Service for the
+saved account, keeps the autostart entry in step, and logs out under
+the loop's lock (issue #29). Listeners are called on the GLib main loop
+whenever the state changes."""
+import logging
+import os
+
+from gi.repository import GLib
+
+from phosh_toolkit import tasks
+from phosh_toolkit.settings import app_dir
+
+from reperio import APP_ID
+from reperio.device.commands import defaults
+from reperio.device.service import Service
+from reperio.device.state import State
+from reperio.fmd.account import Account
+from reperio.fmd.api import Api
+from reperio.fmd.keys import KeyStore
+from reperio.setup import autostart
+from reperio.setup import config as setup_config
+from reperio.setup.config import AccountConfig
+
+log = logging.getLogger(__name__)
+
+
+class Client:
+    def __init__(self, store=None, keys=None, registry=None,
+                 state_path=None, service_cls=Service, home=None):
+        self._store = store or setup_config.store()
+        self._keys = keys or KeyStore()
+        self._registry = registry
+        self._state_path = state_path
+        self._service_cls = service_cls
+        self._home = home
+        self._listeners = []
+        self.service = None
+        self.config = None
+
+    def connect(self, listener):
+        self._listeners.append(listener)
+        return listener
+
+    def disconnect(self, listener):
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    def _changed(self):
+        GLib.idle_add(self._emit)
+
+    def _emit(self):
+        for listener in list(self._listeners):
+            listener()
+        return False
+
+    # Start and stop
+
+    def read_config(self):
+        """The saved config when it is complete and its keys are in the
+        keyring, else None. Blocks (keyring)."""
+        config = self._store.load()
+        if not config.complete:
+            return None
+        if self._keys.master_key() is None or self._keys.password_key() is None:
+            return None
+        return config
+
+    def start(self, config):
+        """Run the device client for `config` (idempotent)."""
+        if self.service is not None:
+            return
+        self.config = config
+        account = Account(Api(config.server), config.username, self._keys)
+        registry = self._registry or defaults.registry(
+            os.environ.get("FLATPAK_ID") or APP_ID)
+        path = self._state_path or app_dir("data", APP_ID) / "device.json"
+        self.service = self._service_cls(account, registry, State(path),
+                                         notify=self._changed)
+        self.service.start()
+        if (not autostart.enabled(self._home)
+                and not autostart.enable(self._home)):
+            log.warning("the autostart entry could not be written")
+        self._changed()
+
+    def start_saved(self, done=None):
+        """Read the saved account in a worker and start when there is one."""
+        def started(config, error):
+            if config is not None:
+                self.start(config)
+            if done:
+                done(config)
+        tasks.run(self.read_config, started)
+
+    def log_out(self, done=None):
+        """Stop, remove the autostart entry, forget the account here and
+        revoke its session on the server (worker thread)."""
+        service, self.service = self.service, None
+        config, self.config = self.config, None
+        autostart.disable(self._home)
+        self._store.save(AccountConfig())
+
+        def work():
+            if service is not None:
+                service.stop()
+                with service.loop.lock:
+                    service.account.logout()
+            elif config is not None:
+                Account(Api(config.server), config.username,
+                        self._keys).logout()
+            else:
+                self._keys.clear()
+        tasks.run(work, lambda *_: (done and done(), self._emit()))
+
+    def check_now(self, done=None):
+        if self.service is not None:
+            tasks.run(self.service.check_now, lambda *_: done and done())

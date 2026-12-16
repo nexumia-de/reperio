@@ -11,6 +11,14 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  # Commands (docs/linux-mapping.md): ring through feedbackd, lock
+  # through Phosh, the battery level of a location from UPower.
+  - --talk-name=org.sigxcpu.Feedback
+  - --talk-name=org.gnome.ScreenSaver
+  - --system-talk-name=org.freedesktop.UPower
+  # The autostart entry of the device client; Phosh has no Background
+  # portal (reperio/setup/autostart.py).
+  - --filesystem=xdg-config/autostart:create
 cleanup:
   - /include
   - /lib/pkgconfig
