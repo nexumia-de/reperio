@@ -25,7 +25,7 @@ history: [log.md](log.md).
 
 # Reperio on Phosh
 
-* [Linux mapping](linux-mapping.md) - Each FMD feature and the Linux/Phosh mechanism that could provide it; what is verified and what is not.
+* [Linux mapping](linux-mapping.md) - Each FMD feature and the Linux/Phosh mechanism that could provide it, SMS next to Chatty, the keyring after boot and Argon2id cost in the sandbox; what is verified and what is not.
 * [Design](design.md) - Reperio's accent colour, the window and the setup pages.
 * [Architecture](architecture.md) - Proposed processes and modules: background service, protocol core, GTK window.
 * [Network hosts](network-hosts.md) - Hosts the app and the development environment need.

@@ -39,11 +39,10 @@ Open:
 
 - The runtime's OpenSSL must be 3.2 or newer (Argon2id). The Flatpak
   build fails if it is not: the `python3-cryptography` module derives
-  one Argon2id key after installing. Not seen running yet: the build
-  was only run in a container with OpenSSL 3.0 (see below).
-- The time and the 128 MiB of Argon2id inside the sandbox on the phone
-  are not measured. On the development machine `K_pwk` takes about
-  0.1 s.
+  one Argon2id key after installing. The installed Flatpak 0.2.1 on
+  the phone runs it with the runtime's OpenSSL 3.5.9; inside the
+  sandbox `K_pwk` takes 0.15 s and about 129 MiB at its peak
+  ([measurement](linux-mapping.md#argon2id-in-the-sandbox)).
 
 # Built from source
 
