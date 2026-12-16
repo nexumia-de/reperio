@@ -1,10 +1,10 @@
 ---
 type: Analysis
 title: FMD features on Phosh and Linux
-description: For each FMD command and for wake-up, background running and SMS - the Linux or Phosh mechanism that could provide it, the sandbox permission it needs and whether it is verified. Nothing here was tried on the phone yet.
+description: For each FMD command and for wake-up, background running, SMS, secrets after boot and Argon2id - the Linux or Phosh mechanism that could provide it, the sandbox permission it needs and what was checked on the phone.
 tags: [linux, phosh, flatpak, commands, push, background]
 status: draft
-generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/2.1.345, at: 2026-12-16T15:45:00Z }
 sources:
   - id: push
     resource: https://gitlab.com/fmd-foss/website/-/blob/161a7ff8c620711c2aef8eff4e270603a9a6e31a/docs/02-fmd-android/15-push.md
@@ -12,6 +12,10 @@ sources:
     resource: https://gitlab.com/fmd-foss/fmd-server/-/blob/294e4953b96835f48092fd0a717b4199fcced07a/user/user_repository.go
   - id: toolkit-location
     resource: ../../phosh-toolkit/lib/phosh_toolkit/location.py
+  - id: chatty
+    resource: https://gitlab.gnome.org/World/Chatty/-/blob/v0.8.9/src/mm/chatty-mm-account.c
+  - id: phone
+    resource: "on the phone 2026-12-16, read-only: busctl introspect, /usr/share/dbus-1/system.d/org.freedesktop.ModemManager1.conf, /usr/share/polkit-1/, /usr/lib/pam.d/, /etc/phrog/greetd-config.toml, journalctl -b"
 ---
 
 # Summary
@@ -119,13 +123,118 @@ The device client must run from login without a window.
 # SMS transport
 
 ModemManager delivers and sends SMS over the system bus
-(`org.freedesktop.ModemManager1`, Messaging interface). On Phosh the
-messaging app also reads them; Reperio would only react to texts that
-start with the keyword and must not delete others. Needs
-`--system-talk-name=org.freedesktop.ModemManager1`. Access rules as in
-FMD: allowlist and password with a temporary allowlist
-([commands](fmd-commands.md#transports)). All assumed. Built early, right after the server route
-([roadmap](roadmap.md)).
+(`org.freedesktop.ModemManager1`, Messaging interface). Reperio would
+only react to texts that start with the keyword and must not delete
+others. Access rules as in FMD: allowlist and password with a
+temporary allowlist ([commands](fmd-commands.md#transports)). Built
+early, right after the server route ([roadmap](roadmap.md)).
+
+Checked on the phone 2026-12-16, read-only (ModemManager 1.25.95 git
+snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
+
+- A second client sees every incoming SMS: ModemManager announces it
+  with the signal `Added(o path, b received)` on
+  `org.freedesktop.ModemManager1.Modem.Messaging`, a broadcast that
+  every subscriber on the system bus gets. The SMS is an object
+  `/org/freedesktop/ModemManager1/SMS/<n>` (interface
+  `org.freedesktop.ModemManager1.Sms`: `State`, `PduType`, `Text`,
+  `Number`, `Timestamp`).
+- Reading needs no polkit: the D-Bus policy allows `List`,
+  `org.freedesktop.DBus.Properties` and `ObjectManager` for everyone.
+  `Create`, `Delete`, `Sms.Send` and `Sms.Store` need the polkit action
+  `org.freedesktop.ModemManager1.Messaging` (`allow_active` yes; a
+  postmarketOS rule also allows the `plugdev` group).
+- **The messaging app deletes.** Chatty runs as a background service
+  and, on `Added` and at its start, lists the modem's messages, stores
+  each received one in its own database and then calls
+  `Messaging.Delete` on it (also for delivery reports)[^chatty]. The
+  modem's message list on the phone was empty. So an SMS object lives
+  only for a few D-Bus round trips: Reperio must read the properties
+  with one `GetAll` as soon as `Added` arrives, treat
+  `UnknownObject` as "already gone", and for an SMS still in state
+  `receiving` (multipart) watch its `PropertiesChanged` until
+  `received`. Chatty first does a `List` call and builds proxies
+  before it deletes, so a direct `GetAll` should normally come first;
+  **not measured**, needs a test SMS from the owner.
+- When Chatty is not running, received SMS stay in the modem; Reperio
+  lists them at start. Reperio never calls `Delete`, so it needs no
+  polkit action.
+- **Inference:** mmsd-tng, which also listens, only takes WAP push SMS
+  (MMS notifications), not text messages.
+- Flatpak: `--system-talk-name=org.freedesktop.ModemManager1` (talk
+  covers method calls and the name's signals); **unverified** from
+  inside the sandbox.
+
+# Secrets after boot
+
+`K_master` and `K_pwk` are in the Secret Service
+([architecture](architecture.md#secrets)). Checked on the phone
+2026-12-16, read-only, from the configuration and the journal of the
+current boot (no reboot)[^phone]:
+
+- **No autologin.** greetd (`/etc/phrog/greetd-config.toml`) only has
+  a `default_session` (the phrog greeter as user `greetd`), no
+  `initial_session`. The user session, and with it Reperio's autostart
+  entry, starts only after the owner logs in at phrog. Before that
+  nothing of Reperio runs, so there is no "running but keyring locked
+  before the first unlock" phase as on Android; the phone cannot be
+  reached at all until the first login after a reboot.
+- **PAM unlocks the login keyring at login.** greetd's PAM service
+  (`/usr/lib/pam.d/greetd`) includes `base-auth`
+  (`-auth optional pam_gnome_keyring.so`) and `base-session`
+  (`-session optional pam_gnome_keyring.so auto_start`). Journal of
+  the current boot: at the greeter `gkr-pam: stashed password to try
+  later in open session`, then at session start, together with the
+  keyring daemon's user unit, `gkr-pam: unlocked login keyring`, about
+  0.7 s before gnome-session reads the autostart entries. The
+  Secret Service alias `default` is the `login` collection, `Locked`
+  false.
+- **Lock screen.** Phosh authenticates with the PAM service
+  `phosh-auth`; there is no file of that name, so PAM `other` applies,
+  which includes `base-auth` with `pam_gnome_keyring`. The journal
+  shows `gkr-pam: unlocked login keyring` from the Phosh process at
+  each unlock. **Inference:** locking the screen does not lock the
+  keyring; the unlock only repeats it.
+- Condition: this works only while the login password is also the
+  login keyring's password. If they differ, the keyring stays locked
+  after login and the first read opens gnome-keyring's prompt in
+  Phosh. The device client then has to wait and retry instead of
+  failing or prompting in a loop.
+
+**Needs owner: reboot test.** Reperio had no autostart entry on the
+phone (no device account set up), so the whole chain was not run:
+
+1. Set up an account in Reperio, so that
+   `~/.config/autostart/de.nexumia.Reperio.desktop` exists.
+2. Reboot the phone and log in at the greeter as usual; do not open
+   Reperio.
+3. Check that no keyring prompt appeared and that the web interface
+   shows the phone as seen within a few minutes (or Reperio's window,
+   opened afterwards, shows a recent last contact).
+4. `journalctl -b | grep gkr-pam` shows `unlocked login keyring`, and
+   `journalctl --user -b | grep -i reperio` shows no keyring error.
+
+# Argon2id in the sandbox
+
+Measured 2026-12-16 inside the installed Flatpak `de.nexumia.Reperio`
+0.2.1 (runtime `org.gnome.Platform` 51, aarch64, `cryptography`
+51.0.1, OpenSSL 3.5.9 from the runtime) with the parameters of
+`reperio/fmd/crypto.py`: Argon2id, 1 iteration, 4 lanes, 131072 KiB,
+32-byte key, random 16-byte salt. One derivation per fresh `python3`
+process (`flatpak run --command=python3 de.nexumia.Reperio <script>`),
+time from `time.perf_counter`, memory from `ru_maxrss`, 14 runs:
+
+| Value | Median | Range |
+|---|---|---|
+| wall time | 0.15 s | 0.14 - 0.18 s |
+| CPU time (7 runs) | 0.47 s | 0.37 - 0.57 s |
+| peak RSS of the process | 152 MiB | 150 - 153 MiB |
+| RSS before the derivation | 23 MiB | 21 - 24 MiB |
+
+Argon2id adds about 129 MiB at its peak; OpenSSL runs the 4 lanes on
+several cores (CPU time about 3x wall time). 4.8 GiB were available at
+the time. `K_pwk` at log in or a passphrase change needs no more than a
+spinner; it still belongs in a worker thread.
 
 # Controller
 
@@ -136,3 +245,5 @@ desktop too.
 [^push]: FMD Android push page: distributor apps, "push is only a wake-up".
 [^userrepo]: `PushUser` in `user_repository.go`.
 [^toolkit-location]: `phosh_toolkit.location`: portal session with a parent window.
+[^chatty]: `mm_account_add_sms`, `parse_sms` and `sms_state_changed_cb` in Chatty's `chatty-mm-account.c` at v0.8.9.
+[^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
