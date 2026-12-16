@@ -1,1 +1,0 @@
-Commands from the web interface reach the phone at once through the UnifiedPush distributor on the phone (such as KUnifiedPush); the new Push setting chooses the distributor or turns push off, and polling every 5 minutes stays as the fallback.
