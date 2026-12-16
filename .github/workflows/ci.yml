@@ -47,3 +47,4 @@ jobs:
     with:
       manifest: de.nexumia.Reperio.yml
       release: true
+      nightly: true
