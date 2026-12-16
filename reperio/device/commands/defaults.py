@@ -11,11 +11,13 @@ from reperio.platform.screensaver import ScreenSaver
 from reperio.platform.volume import Volume
 
 
-def registry(app_id):
+def registry(app_id, ring_changed=None):
+    """`ring_changed(ringing)` is Ring's on_change."""
     session, system = dbus.session(), dbus.system()
     commands = Registry()
     commands.register("locate", Locate(PortalLocator(),
                                        lambda: battery.percent(system)))
-    commands.register("ring", Ring(Feedback(session, app_id), Volume()))
+    commands.register("ring", Ring(Feedback(session, app_id), Volume(),
+                                   on_change=ring_changed))
     commands.register("lock", Lock(ScreenSaver(session)))
     return commands

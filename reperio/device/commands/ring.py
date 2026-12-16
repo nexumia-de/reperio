@@ -3,7 +3,9 @@
 (commands/RingCommand.kt at fmd-android 39b8e003). While it rings the
 output is unmuted and at full volume (reperio/platform/volume.py);
 afterwards the old volume comes back. Returns at once; stop() ends it
-early."""
+early. `on_change(ringing)` is told when ringing starts and ends, from
+whichever thread that happens in (the notification with Stop Ringing,
+reperio/platform/ring_notice.py)."""
 import threading
 
 DEFAULT_SECONDS = 30
@@ -14,8 +16,10 @@ RESTORE_GRACE = 2
 
 
 class Ring:
-    def __init__(self, feedback, volume=None, timer=threading.Timer):
+    def __init__(self, feedback, volume=None, timer=threading.Timer,
+                 on_change=None):
         self._feedback = feedback
+        self._on_change = on_change or (lambda ringing: None)
         self._volume = volume
         self._timer_cls = timer
         self._event = None
@@ -38,21 +42,26 @@ class Ring:
             self._timer = self._timer_cls(secs + RESTORE_GRACE, self._ended)
             self._timer.daemon = True
             self._timer.start()
+        self._on_change(True)
         return None
 
     def stop(self):
         with self._lock:
             self._cancel_timer()
             event, self._event = self._event, None
-            if event is not None:
-                self._feedback.stop(event)
-            self._restore()
+            try:
+                if event is not None:
+                    self._feedback.stop(event)
+            finally:
+                self._restore()
+        self._on_change(False)
 
     def _ended(self):
         with self._lock:
             self._timer = None
             self._event = None
             self._restore()
+        self._on_change(False)
 
     def _cancel_timer(self):
         if self._timer is not None:
