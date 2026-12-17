@@ -90,9 +90,8 @@ class Client:
                                          notify=self._changed)
         self.service.start()
         self._start_push(account)
-        if (not autostart.enabled(self._home)
-                and not autostart.enable(self._home)):
-            log.warning("the autostart entry could not be written")
+        if not autostart.enabled(self._home):
+            self.enable_autostart()
         self._changed()
 
     def _start_push(self, account):
@@ -112,6 +111,13 @@ class Client:
     def autostart_enabled(self):
         """Whether the app starts at login (the autostart entry exists)."""
         return autostart.enabled(self._home)
+
+    def enable_autostart(self):
+        """Write the autostart entry; False (and a log line) on failure."""
+        if autostart.enable(self._home):
+            return True
+        log.warning("the autostart entry could not be written")
+        return False
 
     def set_push_choice(self, choice):
         if self.push is not None:
