@@ -3,7 +3,7 @@ type: Design
 title: Reperio visual design
 description: Reperio's accent colour, the setup pages, the main page (headline state, banners, commands) and the preferences; the rest follows the toolkit's design guideline.
 tags: [design, accent, ui]
-generated: { by: claude-code/2.1.347, at: 2026-12-16T19:30:00Z }
+generated: { by: claude-code/2.1.347, at: 2026-12-17T12:00:00Z }
 ---
 
 # Accent colour
@@ -53,8 +53,10 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 a Problem…** and **About Find My Device**. Top to bottom:
 
 1. **Banners** (`AdwBanner`, only for lasting problems): "The server
-   could not be reached" with **Try Again** (checks at once), and "Will
-   not start after a restart" when the autostart entry is missing.
+   could not be reached" with **Try Again** (checks at once), and "This
+   phone stops being findable after a restart" with **Turn On** (writes
+   the autostart entry again; on failure a toast "Could not turn on
+   start at login", the reason in the log) when the entry is missing.
 2. **Headline** (`ui/hero.py`): icon, `title-1`, one `dimmed` line,
    style classes only.
 

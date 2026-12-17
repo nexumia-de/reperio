@@ -142,6 +142,14 @@ def test_flow(tmp_path, monkeypatch, app):
     assert not ready.server_banner.get_revealed()
     assert not ready.autostart_banner.get_revealed()
 
+    entry = next((tmp_path / ".config" / "autostart").iterdir())
+    entry.unlink()
+    client._changed()
+    wait_for(ready.autostart_banner.get_revealed)
+    ready.autostart_banner.emit("button-clicked")
+    assert entry.is_file()
+    assert not ready.autostart_banner.get_revealed()
+
     prefs = win.show_preferences()
     row = prefs.push_row
     assert row.get_visible() and row.get_selected() == 0
