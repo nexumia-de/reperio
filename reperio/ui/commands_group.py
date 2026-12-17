@@ -9,6 +9,8 @@ from gi.repository import Adw, Gtk
 
 from phosh_toolkit import tasks
 
+import reperio
+
 log = logging.getLogger(__name__)
 
 TEST_RING_SECONDS = 5
@@ -29,6 +31,15 @@ COMMANDS = {
                   "Turns Bluetooth on or off"),
 }
 TESTABLE = ("locate", "ring", "flash")
+# feedbackd lets an event beat the silent profile only for app ids in
+# the setting `org.sigxcpu.feedbackd allow-important`
+# (docs/linux-mapping.md, `ring`); the Flatpak cannot edit it. The dialog
+# names the running id and never offers a command that overwrites the list.
+SILENT_HELP = (
+    "In silent mode the phone only vibrates, unless Reperio is allowed "
+    "to ring anyway. Add this app ID to the list of important apps in "
+    "the feedbackd setting, keeping the entries already there. Phosh "
+    "Mobile Settings may offer this too.")
 
 
 class CommandsGroup(Adw.PreferencesGroup):
@@ -71,7 +82,29 @@ class CommandsGroup(Adw.PreferencesGroup):
                                  [f"Test {title}"])
             test.connect("clicked", self._test, service, name)
             row.add_suffix(test)
+        if available and name == "ring":
+            row.add_suffix(self._silent_help_button())
         return row
+
+    def _silent_help_button(self):
+        button = Gtk.Button(icon_name="dialog-information-symbolic",
+                            valign=Gtk.Align.CENTER, tooltip_text=
+                            "Ringing in silent mode")
+        button.add_css_class("flat")
+        button.update_property([Gtk.AccessibleProperty.LABEL],
+                               ["Ringing in silent mode"])
+        button.connect("clicked", self._show_silent_help)
+        return button
+
+    def _show_silent_help(self, button):
+        command = Gtk.Label(label=reperio.app_id(), selectable=True,
+                            wrap=True, xalign=0)
+        command.add_css_class("monospace")
+        dialog = Adw.AlertDialog(heading="Ringing in Silent Mode",
+                                 body=SILENT_HELP)
+        dialog.set_extra_child(command)
+        dialog.add_response("close", "Close")
+        dialog.present(button)
 
     def _log_reasons(self, status):
         reasons = {n: reason for n, (ok, reason) in status.items() if not ok}
@@ -98,7 +131,8 @@ class CommandsGroup(Adw.PreferencesGroup):
             elif name == "flash":
                 self._toast("The torch blinked")
             else:
-                self._toast(f"Ringing for {TEST_RING_SECONDS} seconds")
+                self._toast(f"Ringing for {TEST_RING_SECONDS} seconds. "
+                            "Silent? See the info button")
         tasks.run(lambda: list(command.run(args) or ()), done)
 
 
