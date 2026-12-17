@@ -24,3 +24,12 @@ def test_application_id_in_gtk():
             raise
         pytest.skip(f"GTK stack not available: {error}")
     assert Application().get_application_id() == reperio.APP_ID
+
+
+def test_app_id_follows_flatpak_id(monkeypatch):
+    monkeypatch.delenv("FLATPAK_ID", raising=False)
+    assert reperio.app_id() == reperio.APP_ID
+    assert not reperio.is_devel()
+    monkeypatch.setenv("FLATPAK_ID", "de.nexumia.Reperio.Devel")
+    assert reperio.app_id() == "de.nexumia.Reperio.Devel"
+    assert reperio.is_devel()

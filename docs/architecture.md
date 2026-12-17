@@ -29,6 +29,22 @@ Server without a display.
      GeoClue  sound  lock  NetworkManager  keyring
 ```
 
+# App id and nightly build
+
+The stable app id is `reperio.APP_ID`. At run time the app uses
+`reperio.app_id()`: Flatpak's `FLATPAK_ID`, which is
+`de.nexumia.Reperio.Devel` in the nightly build, or the stable id
+outside a Flatpak. It is the `GApplication` id (the only bus name the
+`.Devel` sandbox may own), the UnifiedPush connector's service name, the
+icon and release notes in the About dialog and the autostart entry; the
+nightly window gets the `devel` style class. Settings, data and keyring
+entries keep `APP_ID`; inside a Flatpak they are separate per app id
+anyway. The manifest installs the files in `data/`, named after the
+stable id, under `${FLATPAK_ID}` and rewrites the id in the desktop
+file, metainfo and D-Bus service file when `PROFILE=development`, as in
+phosh-toolkit's "Apps without meson"
+([Flatpak workflow](../../phosh-toolkit/docs/flatpak-workflow.md)).
+
 # Modules
 
 One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).

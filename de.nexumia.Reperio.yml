@@ -156,14 +156,26 @@ modules:
         mkdir -p "$site"
         cp -r reperio "$site/"
         install -Dm755 bin/reperio ${FLATPAK_DEST}/bin/reperio
-      - install -Dm644 data/${FLATPAK_ID}.desktop -t ${FLATPAK_DEST}/share/applications
-      - install -Dm644 data/${FLATPAK_ID}.metainfo.xml -t ${FLATPAK_DEST}/share/metainfo
-      - install -Dm644 data/${FLATPAK_ID}.svg -t ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps
-      # D-Bus activation by the UnifiedPush distributor: the same
-      # windowless start as the autostart entry. Named after the app id
-      # (de.nexumia.Reperio.Devel in the nightly build).
-      - install -d ${FLATPAK_DEST}/share/dbus-1/services
-      - sed "s/^Name=.*/Name=${FLATPAK_ID}/" data/de.nexumia.Reperio.service > ${FLATPAK_DEST}/share/dbus-1/services/${FLATPAK_ID}.service
+      # Files are named after the stable app id. In the nightly build the
+      # workflow sets FLATPAK_ID to de.nexumia.Reperio.Devel and
+      # PROFILE=development (phosh-toolkit docs/flatpak-workflow.md, "Apps
+      # without meson"): swap the id inside them and mark the name.
+      - |
+        stable=de.nexumia.Reperio
+        if [ "${PROFILE:-}" = development ]; then
+          sed -i -e "s/$stable/$FLATPAK_ID/g" -e '/^Name\(\[[^]]*\]\)\?=/s/$/ (Nightly)/' data/$stable.desktop
+          sed -i -e "0,/<id>$stable<\/id>/s//<id>$FLATPAK_ID<\/id>/" \
+            -e "s|\(<launchable[^>]*>\)$stable.desktop<|\1$FLATPAK_ID.desktop<|" \
+            -e '/<developer/,/<\/developer>/!s|</name>| (Nightly)</name>|' data/$stable.metainfo.xml
+          printf '%s\n' "$FLATPAK_BUILD_LABEL" | install -Dm644 /dev/stdin ${FLATPAK_DEST}/share/${FLATPAK_ID}/build-label
+        fi
+        install -Dm644 data/$stable.desktop ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
+        install -Dm644 data/$stable.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+        install -Dm644 data/$stable.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+        # D-Bus activation by the UnifiedPush distributor: the same
+        # windowless start as the autostart entry, named after the app id.
+        install -d ${FLATPAK_DEST}/share/dbus-1/services
+        sed "s/^Name=.*/Name=${FLATPAK_ID}/" data/$stable.service > ${FLATPAK_DEST}/share/dbus-1/services/${FLATPAK_ID}.service
     sources:
       - type: dir
         path: .

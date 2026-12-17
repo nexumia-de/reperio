@@ -13,7 +13,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from phosh_toolkit import feedback, release_notes, style  # noqa: E402
 
-from reperio import APP_ID, APP_NAME, REPO, VERSION  # noqa: E402
+from reperio import APP_NAME, REPO, VERSION, app_id, is_devel  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
 from reperio.platform.ring_notice import RingNotice  # noqa: E402
@@ -26,7 +26,7 @@ SUPPORT_URL = "https://liberapay.com/suitably"
 
 class Application(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID,
+        super().__init__(application_id=app_id(),
                          flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.add_main_option("service", 0, GLib.OptionFlags.NONE,
                              GLib.OptionArg.NONE,
@@ -92,7 +92,12 @@ class Application(Adw.Application):
         if self._quiet_start:  # the autostart entry: no window
             self._quiet_start = False
             return
-        (self.props.active_window or Window(self)).present()
+        window = self.props.active_window
+        if window is None:
+            window = Window(self)
+            if is_devel():
+                window.add_css_class("devel")
+        window.present()
 
     def _saved_read(self, config):
         # Started at login without an account: nothing to do.
@@ -114,7 +119,7 @@ class Application(Adw.Application):
     def _show_about(self, *_):
         dialog = Adw.AboutDialog(
             application_name=APP_NAME,
-            application_icon=APP_ID,
+            application_icon=self.get_application_id(),
             developer_name="suitably",
             version=VERSION,
             website=f"https://github.com/{REPO}",
@@ -122,5 +127,5 @@ class Application(Adw.Application):
             license_type=Gtk.License.GPL_3_0,
         )
         dialog.add_link("Support Development", SUPPORT_URL)
-        release_notes.add_to(dialog, APP_ID, source=None)
+        release_notes.add_to(dialog, self.get_application_id(), source=None)
         dialog.present(self.props.active_window)
