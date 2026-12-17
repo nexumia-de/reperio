@@ -210,7 +210,9 @@ def test_bad_json_and_missing_field(fake):
 def test_all_errors_share_the_base_class():
     for cls in (errors.NetworkError, errors.BadRequest, errors.Unauthorized,
                 errors.Forbidden, errors.NotFound, errors.Locked,
-                errors.ServerFailure):
+                errors.ServerFailure, errors.SecureConnectionFailed,
+                errors.CertificateRequired, errors.ProxyLogin,
+                errors.Cancelled):
         assert issubclass(cls, errors.ApiError)
 
 
@@ -230,3 +232,47 @@ def test_a_bug_in_the_transport_is_not_hidden():
 
     with pytest.raises(TypeError):
         fmd_api.Api("http://x", Broken()).version()
+
+
+class KindError(Exception):
+    """phosh_toolkit.http.HttpError: kind, status, url, message."""
+
+    def __init__(self, kind, status=0, url=""):
+        super().__init__("transport text with secret-token")
+        self.kind = kind
+        self.status = status
+        self.url = url
+
+
+def raising(error):
+    class Raising:
+        def request(self, *args, **kwargs):
+            raise error
+    return fmd_api.Api("http://x", Raising())
+
+
+@pytest.mark.parametrize("kind, status, cls", [
+    ("certificate-required", 0, errors.CertificateRequired),
+    ("certificate-required", 403, errors.CertificateRequired),
+    ("certificate-required", 400, errors.CertificateRequired),
+    ("proxy-login", 0, errors.ProxyLogin),
+    ("tls", 0, errors.SecureConnectionFailed),
+    ("cancelled", 0, errors.Cancelled),
+    ("network", 0, errors.NetworkError),
+    ("auth", 401, errors.Unauthorized),
+    ("server", 403, errors.Forbidden),
+    ("server", 502, errors.ServerFailure),
+])
+def test_transport_kinds_become_distinct_errors(kind, status, cls):
+    with pytest.raises(cls) as caught:
+        raising(KindError(kind, status)).login("alice", "h", 60)
+    assert type(caught.value) is cls
+    assert caught.value.status == status
+    assert "secret" not in str(caught.value)
+    assert caught.value.__cause__ is None
+
+
+def test_proxy_login_keeps_the_page_to_open():
+    with pytest.raises(errors.ProxyLogin) as caught:
+        raising(KindError("proxy-login", url="https://sso.example/")).version()
+    assert caught.value.url == "https://sso.example/"

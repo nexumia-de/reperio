@@ -1,6 +1,6 @@
 """The device client for the application: starts the Service for the
 saved account, keeps the autostart entry in step, and logs out under
-the loop's lock (issue #29). With a session bus it also runs the Push
+the loop's lock, so that no check runs beside it. With a session bus it also runs the Push
 setting (device/wakeup/unifiedpush/push.py) and is the handler of the
 UnifiedPush connector the application exports. Listeners are called on the GLib main loop
 whenever the state changes."""

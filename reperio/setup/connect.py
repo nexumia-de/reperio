@@ -35,6 +35,18 @@ def describe(error, create, hosted=False):
                     "connection.")
         return ("The server could not be reached. Check the address and "
                 "the network connection.")
+    if isinstance(error, errors.SecureConnectionFailed):
+        return ("No secure connection to the server. Check the address; "
+                "the server's certificate may not be trusted.")
+    if isinstance(error, errors.CertificateRequired):
+        return ("The server asks for a client certificate, which Find "
+                "My Device cannot send")
+    if isinstance(error, errors.ProxyLogin):
+        return ("A proxy in front of the server asks for its own "
+                "sign-in, which Find My Device cannot do. Check the "
+                "address.")
+    if isinstance(error, errors.Cancelled):
+        return "Cancelled"
     if create and isinstance(error, errors.BadRequest):
         return "This username is already taken. Choose another one."
     if create and isinstance(error, errors.Unauthorized):

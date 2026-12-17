@@ -111,8 +111,9 @@ class Account:
             self.username, _b64(salt),
             _b64(crypto.auth_key(self.username, k_pwk)), _b64(sealed),
             registration_token, PROTO_VERSION)
-        self._keys.save(k_master, k_pwk)
-        self._token = token
+        with self._lock:
+            self._keys.save(k_master, k_pwk)
+            self._token = token
 
     def login(self, passphrase):
         """Log in to an existing account and fetch its master key."""
@@ -137,14 +138,17 @@ class Account:
             raise MasterKeyError(
                 "The server's copy of the account key could not be "
                 "opened")
-        self._keys.save(k_master, k_pwk)
-        self._token = token
+        with self._lock:
+            self._keys.save(k_master, k_pwk)
+            self._token = token
 
     def logout(self):
         """Forget keys and token; the server's session is revoked when
-        it can be reached. Works offline."""
-        token, self._token = self._token, None
-        self._keys.clear()
+        it can be reached. Works offline. Waits for a new login of
+        another thread, so that its session is revoked too (issue #29)."""
+        with self._lock:
+            token, self._token = self._token, None
+            self._keys.clear()
         if token:
             try:
                 self.api.logout(token)
@@ -172,16 +176,31 @@ class Account:
         with self._lock:
             if self._token is not None and self._token != stale:
                 return self._token  # another thread was faster
-            k_pwk = self._keys.password_key()
-            if k_pwk is None:
-                raise NotLoggedIn("Sign in again with your passphrase")
-            self._token = None
-            token, _sealed64 = self.api.login(
-                self.username,
-                _b64(crypto.auth_key(self.username, k_pwk)),
-                SESSION_SECONDS)
-            self._token = token
-            return token
+            return self._login_locked()
+
+    def _call_locked(self, request, *args):
+        # call() for a caller that holds _lock: no other thread can log
+        # in or replace the token meanwhile.
+        token = self._token
+        if token is not None:
+            try:
+                return request(token, *args)
+            except Unauthorized:
+                pass
+        return request(self._login_locked(), *args)
+
+    def _login_locked(self):
+        # A new session with the stored K_pwk; the caller holds _lock.
+        k_pwk = self._keys.password_key()
+        if k_pwk is None:
+            raise NotLoggedIn("Sign in again with your passphrase")
+        self._token = None
+        token, _sealed64 = self.api.login(
+            self.username,
+            _b64(crypto.auth_key(self.username, k_pwk)),
+            SESSION_SECONDS)
+        self._token = token
+        return token
 
     # Passphrase change, deletion
 
@@ -191,7 +210,13 @@ class Account:
         token (apiv2.go postPassword2). K_pwk is replaced only after the
         server accepted (android changePassword); if its answer is
         lost, the next call fails with Forbidden and the user logs in
-        with the new passphrase."""
+        with the new passphrase.
+
+        The request runs under the refresh lock: the server revokes
+        every session inside it, and a call of another thread that sees
+        401 meanwhile waits for the new token instead of logging in with
+        the old K_pwk, which would fail with Forbidden and count towards
+        the lockout (issue #29)."""
         self._check_input(new_passphrase)
         k_master = self.master_key()
         salt = crypto.new_salt()
@@ -199,19 +224,21 @@ class Account:
         sealed = crypto.seal_master_key(
             self.username, crypto.premaster_key(self.username, k_pwk),
             k_master)
-        token = self.call(
-            self.api.change_password, _b64(salt),
-            _b64(crypto.auth_key(self.username, k_pwk)), _b64(sealed))
         with self._lock:
+            token = self._call_locked(
+                self.api.change_password, _b64(salt),
+                _b64(crypto.auth_key(self.username, k_pwk)), _b64(sealed))
             self._keys.save_password_key(k_pwk)
             self._token = token
 
     def delete(self):
         """Delete the account and its data on the server, then the
-        keys here. Cannot be undone."""
-        self.call(self.api.delete_account)
-        self._token = None
-        self._keys.clear()
+        keys here. Cannot be undone. Under the refresh lock, so that no
+        new login of another thread sets a token afterwards."""
+        with self._lock:
+            self._call_locked(self.api.delete_account)
+            self._token = None
+            self._keys.clear()
 
     # Plumbing
 
