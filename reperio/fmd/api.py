@@ -165,16 +165,13 @@ class Api:
         except ApiError:
             raise
         except Exception as e:
-            # Only the transport's own errors (HttpError: status, kind);
-            # anything else is a bug and propagates.
+            # Only the transport's own errors (HttpError: kind, status,
+            # url); anything else is a bug and propagates.
             if not hasattr(e, "kind") and not hasattr(e, "status"):
                 raise
-            status = getattr(e, "status", 0)
-            if status:
-                raise errors.for_status(status) from None
-            raise errors.NetworkError(
-                str(getattr(e, "kind", "") or "No answer from the server")
-            ) from None
+            raise errors.for_transport(
+                getattr(e, "kind", ""), getattr(e, "status", 0),
+                getattr(e, "url", "")) from None
         if response.status >= 400:
             raise errors.for_status(response.status)
         return response.body
