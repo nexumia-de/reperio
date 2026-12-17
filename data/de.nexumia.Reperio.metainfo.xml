@@ -29,6 +29,16 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.4.1" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Ring now explains how to let the phone ring in silent mode.</li>
+          <li>The banner shown when the app would not start after a restart now has a button that turns start at login back on.</li>
+          <li>The free account form no longer asks you to check a server address it does not show when the server cannot be reached.</li>
+          <li>Signing in now says when the server asks for a client certificate, a proxy wants its own sign-in or the secure connection fails, instead of reporting a wrong passphrase or an unreachable server.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-16">
       <description>
         <ul>
