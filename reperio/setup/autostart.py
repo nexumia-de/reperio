@@ -6,11 +6,11 @@ the app writes the entry itself; the Flatpak may write only that folder
 import os
 from pathlib import Path
 
-from reperio import APP_ID
+from reperio import APP_ID, app_id
 
 
 def _app_id():
-    return os.environ.get("FLATPAK_ID") or APP_ID
+    return app_id()
 
 
 def path(home=None):

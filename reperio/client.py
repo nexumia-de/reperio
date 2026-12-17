@@ -5,14 +5,13 @@ setting (device/wakeup/unifiedpush/push.py) and is the handler of the
 UnifiedPush connector the application exports. Listeners are called on the GLib main loop
 whenever the state changes."""
 import logging
-import os
 
 from gi.repository import GLib
 
 from phosh_toolkit import tasks
 from phosh_toolkit.settings import app_dir
 
-from reperio import APP_ID
+from reperio import APP_ID, app_id
 from reperio.device.commands import defaults
 from reperio.device.service import Service
 from reperio.device.wakeup.unifiedpush.push import Push
@@ -31,7 +30,7 @@ log = logging.getLogger(__name__)
 class Client:
     def __init__(self, store=None, keys=None, registry=None,
                  state_path=None, service_cls=Service, home=None,
-                 bus=None, service_name=APP_ID, push_store=None,
+                 bus=None, service_name=None, push_store=None,
                  push_cls=Push, ring_changed=None):
         self._store = store or setup_config.store()
         self._keys = keys or KeyStore()
@@ -40,7 +39,7 @@ class Client:
         self._service_cls = service_cls
         self._home = home
         self._bus = bus
-        self._service_name = service_name
+        self._service_name = service_name or app_id()
         self._push_store = push_store
         self._push_cls = push_cls
         self.ring_changed = ring_changed
@@ -84,7 +83,7 @@ class Client:
         self.config = config
         account = Account(Api(config.server), config.username, self._keys)
         registry = self._registry or defaults.registry(
-            os.environ.get("FLATPAK_ID") or APP_ID,
+            app_id(),
             ring_changed=self._ring_changed)
         path = self._state_path or app_dir("data", APP_ID) / "device.json"
         self.service = self._service_cls(account, registry, State(path),
