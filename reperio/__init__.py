@@ -16,3 +16,23 @@ def app_id():
 
 def is_devel():
     return app_id().endswith(".Devel")
+
+
+def build_label(prefix="/app"):
+    """The nightly build's label, e.g. "main · 8534d2c": the manifest
+    writes it to share/<app id>/build-label in the development build
+    (phosh-toolkit docs/flatpak-workflow.md). "" when there is none:
+    stable build, outside a Flatpak, file not readable."""
+    path = os.path.join(prefix, "share", app_id(), "build-label")
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def version_label():
+    """VERSION with the nightly build's label, e.g. "0.4.0 (main ·
+    8534d2c)": what the About dialog and problem reports show."""
+    label = build_label()
+    return f"{VERSION} ({label})" if label else VERSION

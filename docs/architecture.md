@@ -44,6 +44,11 @@ stable id, under `${FLATPAK_ID}` and rewrites the id in the desktop
 file, metainfo and D-Bus service file when `PROFILE=development`, as in
 phosh-toolkit's "Apps without meson"
 ([Flatpak workflow](../../phosh-toolkit/docs/flatpak-workflow.md)).
+In that build it also writes `share/${FLATPAK_ID}/build-label`;
+`reperio.version_label()` appends it to the version, e.g.
+`0.4.0 (main · 8534d2c)`, for the About dialog and the version in
+problem reports. Without the file (stable build, outside a Flatpak) it
+is the plain version.
 
 # Modules
 
