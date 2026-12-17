@@ -15,7 +15,7 @@ try:
     from reperio.ui import hero
     from reperio.ui.commands_group import UNAVAILABLE
     from reperio.ui.preferences import PreferencesDialog
-    from reperio.ui.ready import FAILING_LINE, ReadyPage
+    from reperio.ui.ready import AUTOSTART_FAILED, FAILING_LINE, ReadyPage
 except (ImportError, ValueError) as error:
     if os.environ.get("CI"):
         raise
@@ -55,6 +55,7 @@ class Client:
         self.push = None
         self.config = CONFIG
         self.autostart = autostart
+        self.can_enable = True
         self.checks = 0
         self._listeners = []
 
@@ -71,6 +72,10 @@ class Client:
 
     def autostart_enabled(self):
         return self.autostart
+
+    def enable_autostart(self):
+        self.autostart = self.can_enable
+        return self.can_enable
 
     def check_now(self, done=None):
         self.checks += 1
@@ -116,6 +121,25 @@ def test_headline_follows_the_state(client):
 def test_banner_when_autostart_is_missing(client):
     client.autostart = False
     assert page_for(client).autostart_banner.get_revealed()
+
+
+def test_autostart_banner_turns_it_on(client):
+    client.autostart = False
+    page = page_for(client)
+    page.autostart_banner.emit("button-clicked")
+    assert client.autostart
+    assert not page.autostart_banner.get_revealed()
+
+
+def test_autostart_banner_says_when_turning_on_fails(client):
+    client.autostart = False
+    client.can_enable = False
+    page = page_for(client)
+    toasts = []
+    page.connect("toast", lambda _page, text: toasts.append(text))
+    page.autostart_banner.emit("button-clicked")
+    assert toasts == [AUTOSTART_FAILED]
+    assert page.autostart_banner.get_revealed()
 
 
 def test_commands_in_task_order_with_plain_words(client):
