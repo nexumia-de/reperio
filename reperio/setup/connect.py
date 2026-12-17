@@ -23,12 +23,16 @@ def connect(server, username, passphrase, create, registration_token="",
     return account
 
 
-def describe(error, create):
+def describe(error, create, hosted=False):
     """The message for the form; never carries a passphrase or key
-    (neither do the errors it reads)."""
+    (neither do the errors it reads). `hosted`: the free-account form,
+    which has no address to check."""
     if isinstance(error, AccountError):
         return str(error)
     if isinstance(error, errors.NetworkError):
+        if hosted:
+            return ("The server could not be reached. Check the network "
+                    "connection.")
         return ("The server could not be reached. Check the address and "
                 "the network connection.")
     if create and isinstance(error, errors.BadRequest):

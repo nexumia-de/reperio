@@ -3,7 +3,7 @@ type: Design
 title: Reperio visual design
 description: Reperio's accent colour, the setup pages, the main page (headline state, banners, commands) and the preferences; the rest follows the toolkit's design guideline.
 tags: [design, accent, ui]
-generated: { by: claude-code/2.1.347, at: 2026-12-16T19:30:00Z }
+generated: { by: claude-code/2.1.347, at: 2026-12-17T12:00:00Z }
 ---
 
 # Accent colour
@@ -43,7 +43,9 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
   **Sign In**) sits in the bottom bar. Errors show in a wrapping caption
   under the form with the row marked `error` (phosh-toolkit's
   `FormMessage` is not in toolkit v0.9.1); single-sentence messages
-  have no trailing period.
+  have no trailing period. The free-account form has no address, so
+  its messages never ask to check one (`connect.describe(…, hosted=True)`).
+  Texts use typographic quotes and en dashes for ranges (“-”, a–z).
 
 # Main page
 

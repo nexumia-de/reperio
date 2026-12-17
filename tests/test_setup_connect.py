@@ -56,6 +56,7 @@ def test_invalid_username_before_any_request(fake_fmd):
     with pytest.raises(InvalidUsername) as e:
         run(fake_fmd, "no spaces", PASSPHRASE, True)
     assert describe(e.value, True) == str(e.value)
+    assert "(a–z, A–Z), digits, “-” or “_”" in str(e.value)
     assert fake_fmd.paths() == []
 
 
@@ -67,3 +68,10 @@ def test_invalid_username_before_any_request(fake_fmd):
 ])
 def test_describe(error, create, words):
     assert words in describe(error, create)
+
+
+def test_free_account_is_not_told_to_check_the_address():
+    error = errors.NetworkError("dns")
+    assert "address" in describe(error, False)
+    assert describe(error, False, hosted=True) == (
+        "The server could not be reached. Check the network connection.")

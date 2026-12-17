@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-17
+* **Update**: Account form texts (issue #63): on the free-account form a network error no longer says "Check the address" (`connect.describe` takes `hosted`); the username rules use typographic quotes and en dashes (“-” or “_”, a–z, A–Z). [Design](design.md#setup). Verified: pytest.
 * **Update**: Nightly build fixed (issue #47): the manifest installs `data/de.nexumia.Reperio.*` under `${FLATPAK_ID}` and, with `PROFILE=development`, swaps the id in the desktop file, metainfo and D-Bus service file, marks the names "(Nightly)" and writes the build label, as in phosh-toolkit's example. `reperio.app_id()` takes the id from `FLATPAK_ID`; `Application`, the UnifiedPush service name, the About dialog and autostart use it, the nightly window gets `devel`. [Architecture](architecture.md#app-id-and-nightly-build). Verified: the module's build commands run in both modes outside flatpak-builder, `desktop-file-validate` and `appstreamcli validate` on both outputs, pytest. Not run: a real nightly build (only a push to `main` runs it).
 
 ## 2026-12-16

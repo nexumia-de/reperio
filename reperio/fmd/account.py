@@ -219,8 +219,8 @@ class Account:
         if not isinstance(self.username, str) \
                 or not _USERNAME.fullmatch(self.username):
             raise InvalidUsername(
-                "A username has 1 to 64 letters (a-z, A-Z), digits, "
-                "\"-\" or \"_\"")
+                "A username has 1 to 64 letters (a–z, A–Z), digits, "
+                "“-” or “_”")
         if not isinstance(passphrase, str) or not _encodable(passphrase):
             raise InvalidPassphrase(
                 "The passphrase contains characters that cannot be "
