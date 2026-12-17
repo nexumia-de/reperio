@@ -73,7 +73,10 @@ a Problem…** and **About Find My Device**. Top to bottom:
    Services, Bluetooth, each with an icon and what it does; Locate,
    Ring and Flash have **Test**. A command that cannot run shows a
    warning icon and "Not available on this system"; the technical
-   reason goes to the log only.
+   reason goes to the log only. Ring has an info button ("Ringing in
+   Silent Mode") with the `gsettings` command that lets feedbackd ring
+   in silent mode, which the Flatpak cannot set itself; the Test toast
+   points to it.
 5. **Messages From the Server**, only when there are any: the message
    as title, the time as subtitle.
 

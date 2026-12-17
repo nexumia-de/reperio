@@ -13,6 +13,7 @@ try:
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gtk
     from reperio.ui import hero
+    from reperio.ui import commands_group
     from reperio.ui.commands_group import UNAVAILABLE
     from reperio.ui.preferences import PreferencesDialog
     from reperio.ui.ready import FAILING_LINE, ReadyPage
@@ -157,3 +158,21 @@ def test_preferences_without_account_show_only_appearance(tmp_path):
     Adw.init()
     dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"), None)
     assert not hasattr(dialog, "instant")
+
+
+def test_ring_row_has_the_silent_mode_help(client):
+    page = page_for(client)
+    ring = [r for r in rows(page.commands) if r.get_title() == "Ring"][0]
+    help_buttons = []
+    child = ring.get_first_child()
+
+    def walk(widget):
+        while widget is not None:
+            if isinstance(widget, Gtk.Button) and \
+                    widget.get_tooltip_text() == "Ringing in silent mode":
+                help_buttons.append(widget)
+            walk(widget.get_first_child())
+            widget = widget.get_next_sibling()
+    walk(child)
+    assert len(help_buttons) == 1
+    assert "allow-important" in commands_group.ALLOW_COMMAND
