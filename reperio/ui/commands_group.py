@@ -9,6 +9,8 @@ from gi.repository import Adw, Gtk
 
 from phosh_toolkit import tasks
 
+import reperio
+
 log = logging.getLogger(__name__)
 
 TEST_RING_SECONDS = 5
@@ -29,16 +31,15 @@ COMMANDS = {
                   "Turns Bluetooth on or off"),
 }
 TESTABLE = ("locate", "ring", "flash")
-# feedbackd lets an event beat the silent profile only for app ids on
-# this list (docs/linux-mapping.md, `ring`); the Flatpak cannot edit it.
-ALLOW_COMMAND = (
-    "gsettings set org.sigxcpu.feedbackd allow-important "
-    "\"['de.nexumia.Reperio']\"")
+# feedbackd lets an event beat the silent profile only for app ids in
+# the setting `org.sigxcpu.feedbackd allow-important`
+# (docs/linux-mapping.md, `ring`); the Flatpak cannot edit it. The dialog
+# names the running id and never offers a command that overwrites the list.
 SILENT_HELP = (
     "In silent mode the phone only vibrates, unless Reperio is allowed "
-    "to ring anyway. Allow it once on the phone; if the list already "
-    "has entries, add Reperio to them. Phosh Mobile Settings may offer "
-    "this too.")
+    "to ring anyway. Add this app ID to the list of important apps in "
+    "the feedbackd setting, keeping the entries already there. Phosh "
+    "Mobile Settings may offer this too.")
 
 
 class CommandsGroup(Adw.PreferencesGroup):
@@ -96,7 +97,7 @@ class CommandsGroup(Adw.PreferencesGroup):
         return button
 
     def _show_silent_help(self, button):
-        command = Gtk.Label(label=ALLOW_COMMAND, selectable=True,
+        command = Gtk.Label(label=reperio.app_id(), selectable=True,
                             wrap=True, xalign=0)
         command.add_css_class("monospace")
         dialog = Adw.AlertDialog(heading="Ringing in Silent Mode",

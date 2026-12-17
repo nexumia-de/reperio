@@ -175,4 +175,5 @@ def test_ring_row_has_the_silent_mode_help(client):
             widget = widget.get_next_sibling()
     walk(child)
     assert len(help_buttons) == 1
-    assert "allow-important" in commands_group.ALLOW_COMMAND
+    assert "gsettings set" not in commands_group.SILENT_HELP
+    assert not hasattr(commands_group, "ALLOW_COMMAND")
