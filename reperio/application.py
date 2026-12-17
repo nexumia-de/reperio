@@ -13,7 +13,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from phosh_toolkit import feedback, release_notes, style  # noqa: E402
 
-from reperio import APP_NAME, REPO, VERSION, app_id, is_devel  # noqa: E402
+from reperio import APP_NAME, REPO, app_id, is_devel, version_label  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
 from reperio.platform.ring_notice import RingNotice  # noqa: E402
@@ -77,7 +77,8 @@ class Application(Adw.Application):
         load_css()
         style.apply(appearance.store().load().style)
         self.set_accels_for_action("win.preferences", ["<Control>comma"])
-        feedback.install(self, repo=REPO, app_name=APP_NAME, version=VERSION)
+        feedback.install(self, repo=REPO, app_name=APP_NAME,
+                         version=version_label())
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._show_about)
         self.add_action(about)
@@ -117,13 +118,14 @@ class Application(Adw.Application):
             self.release()
 
     def _show_about(self, *_):
+        version = version_label()
         dialog = Adw.AboutDialog(
             application_name=APP_NAME,
             application_icon=self.get_application_id(),
             developer_name="suitably",
-            version=VERSION,
+            version=version,
             website=f"https://github.com/{REPO}",
-            issue_url=feedback.issue_url(REPO, VERSION),
+            issue_url=feedback.issue_url(REPO, version),
             license_type=Gtk.License.GPL_3_0,
         )
         dialog.add_link("Support Development", SUPPORT_URL)
