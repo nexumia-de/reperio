@@ -33,3 +33,21 @@ def test_app_id_follows_flatpak_id(monkeypatch):
     monkeypatch.setenv("FLATPAK_ID", "de.nexumia.Reperio.Devel")
     assert reperio.app_id() == "de.nexumia.Reperio.Devel"
     assert reperio.is_devel()
+
+
+def test_build_label_of_the_nightly_build(monkeypatch, tmp_path):
+    monkeypatch.setenv("FLATPAK_ID", "de.nexumia.Reperio.Devel")
+    assert reperio.build_label(str(tmp_path)) == ""
+    folder = tmp_path / "share" / "de.nexumia.Reperio.Devel"
+    folder.mkdir(parents=True)
+    (folder / "build-label").write_text("main · 8534d2c\n", encoding="utf-8")
+    assert reperio.build_label(str(tmp_path)) == "main · 8534d2c"
+    monkeypatch.setattr(reperio, "build_label", lambda: "main · 8534d2c")
+    assert reperio.version_label() == f"{reperio.VERSION} (main · 8534d2c)"
+
+
+def test_stable_build_shows_the_plain_version(monkeypatch, tmp_path):
+    monkeypatch.delenv("FLATPAK_ID", raising=False)
+    assert reperio.build_label(str(tmp_path)) == ""
+    monkeypatch.setattr(reperio, "build_label", lambda: "")
+    assert reperio.version_label() == reperio.VERSION
