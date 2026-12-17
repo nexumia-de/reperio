@@ -124,15 +124,15 @@ Failures:
 - `Loop.check_now()` is what a wake-up calls. It turns `ApiError`,
   `AccountError` and `OSError` into `wakeup.CheckFailed` and changes
   nothing else: no key is dropped and nothing is deregistered, also not
-  on `Forbidden`, which a passphrase change in another thread can cause
-  (issue #29). After `Forbidden` or `Locked` it asks for a wait of 11
+  on `Forbidden`, which means the passphrase was changed on another
+  device. After `Forbidden` or `Locked` it asks for a wait of 11
   minutes, longer than the server's lock (`DURATION_LOCKED_SECS`, 10
   minutes, `user/access.go` at `294e4953`), so that a device with an
   outdated `K_pwk` never keeps the account locked for its owner.
-- One cycle runs at a time, under `Loop.lock`. Until issue #29 is
-  closed, the code that changes the passphrase, logs out or deletes the
-  account takes the same lock for that call, so no cycle runs beside
-  it. Inside a cycle `Account.call` is used from one thread only.
+- One cycle runs at a time, under `Loop.lock`. Logging out takes the
+  same lock, so no cycle runs beside it. Inside a cycle `Account.call`
+  is used from one thread only. `Account` itself is safe beside calls
+  of other threads (see [secrets](#secrets)).
 - After each good check `Service` reads the server messages
   (`GET /messages`), keeps the last 20 for the main page and deletes
   them on the server, as FMD Android does. An answer whose upload
@@ -191,6 +191,13 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   repeats the call once. A token that was fetched for this very call is
   not replaced again; no other error is retried, 423 included. Several
   threads share one new login.
+- Passphrase change, deletion and logout take the lock of that new
+  login (issue #29). A call of another thread that gets 401 while the
+  server revokes every session for a passphrase change waits for the
+  change's new token instead of logging in with the old `K_pwk` (403,
+  and one step towards the lockout). Logout and deletion wait for a
+  login in flight, so its session is revoked too and no token stays in
+  memory.
 - A passphrase change stores the new `K_pwk` only after the server
   accepted. If the answer is lost, the old key is refused (403) at the
   next login and the user logs in with the new passphrase; `K_master`

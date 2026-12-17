@@ -55,10 +55,8 @@ class Loop:
     `commands` a reperio.device.commands.Registry, `state` a
     reperio.device.state.State.
 
-    One cycle runs at a time, under `lock`. Account's passphrase change,
-    logout and deletion are not safe beside a call of another thread
-    (issue #29): whoever does one of them takes `lock` for it, so that
-    no cycle is in between."""
+    One cycle runs at a time, under `lock`. Whoever logs out takes
+    `lock` for it, so that no cycle runs beside the logout."""
 
     def __init__(self, account, commands, state, clock=_now_ms, lock=None):
         self._account = account
@@ -70,8 +68,8 @@ class Loop:
     def check_now(self):
         """What a wake-up calls. A cycle that could not be done raises
         CheckFailed and changes nothing here: no key is dropped, also
-        not on Forbidden, which a passphrase change in another thread
-        can cause (issue #29)."""
+        not on Forbidden, which means the passphrase was changed on
+        another device."""
         try:
             self.run_once()
         except (Locked, Forbidden) as error:
