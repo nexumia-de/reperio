@@ -55,8 +55,10 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 a Problem…** and **About Find My Device**. Top to bottom:
 
 1. **Banners** (`AdwBanner`, only for lasting problems): "The server
-   could not be reached" with **Try Again** (checks at once), and "Will
-   not start after a restart" when the autostart entry is missing.
+   could not be reached" with **Try Again** (checks at once), and "This
+   phone stops being findable after a restart" with **Turn On** (writes
+   the autostart entry again; on failure a toast "Could not turn on
+   start at login", the reason in the log) when the entry is missing.
 2. **Headline** (`ui/hero.py`): icon, `title-1`, one `dimmed` line,
    style classes only.
 

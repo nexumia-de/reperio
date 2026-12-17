@@ -11,7 +11,8 @@ from reperio.ui.commands_group import CommandsGroup
 from reperio.ui.text import ago, escape, when
 
 SERVER_PROBLEM = "The server could not be reached"
-NO_AUTOSTART = "Will not start after a restart"
+NO_AUTOSTART = "This phone stops being findable after a restart"
+AUTOSTART_FAILED = "Could not turn on start at login"
 FAILING_LINE = "Commands arrive once the server can be reached again"
 
 
@@ -60,7 +61,9 @@ class ReadyPage(Adw.NavigationPage):
         self.server_banner = Adw.Banner(title=SERVER_PROBLEM,
                                         button_label="Try Again")
         self.server_banner.connect("button-clicked", self._try_again)
-        self.autostart_banner = Adw.Banner(title=NO_AUTOSTART)
+        self.autostart_banner = Adw.Banner(title=NO_AUTOSTART,
+                                           button_label="Turn On")
+        self.autostart_banner.connect("button-clicked", self._turn_on)
 
         header = Adw.HeaderBar()
         header.pack_end(menu_button)
@@ -134,6 +137,11 @@ class ReadyPage(Adw.NavigationPage):
         self.server_banner.set_sensitive(False)
         self._client.check_now(
             lambda: self.server_banner.set_sensitive(True))
+
+    def _turn_on(self, *_):
+        if not self._client.enable_autostart():
+            self.emit("toast", AUTOSTART_FAILED)
+        self._refresh()
 
     def _open_web(self, *_):
         Gtk.UriLauncher(uri=self._config.server).launch(
