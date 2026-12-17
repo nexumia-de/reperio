@@ -114,7 +114,7 @@ class AccountPage(Adw.NavigationPage):
         self._token.set_visible(create and not self._hosted)
         self._button.set_label("Create Account" if create else "Sign In")
         self._note.set_label(
-            "Choose a username of letters, digits, \"-\" or \"_\". The "
+            "Choose a username of letters, digits, “-” or “_”. The "
             "passphrase encrypts your data and cannot be reset: keep it "
             "safe." if create else
             "Sign in with the username and passphrase of an account made "
@@ -149,7 +149,8 @@ class AccountPage(Adw.NavigationPage):
     def _finished(self, config, create, error):
         self._set_busy(False)
         if error is not None:
-            return self._show(connect.describe(error, create))
+            return self._show(connect.describe(error, create,
+                                                hosted=self._hosted))
         self._passphrase.set_text("")
         self._repeat.set_text("")
         self.emit("done", config)
