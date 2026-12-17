@@ -91,6 +91,17 @@ Messages          { messages: [ { uuid, unixMillis, code, text } ] }
 | 423 | login | account locked |
 | 500 | data, messages, register | server failure |
 
+In Reperio, `fmd/errors.py` has one error class per code above. What
+the transport (`phosh_toolkit.http`) reports before or instead of an
+answer of FMD Server gets its own class, and its kind wins over a
+status (issue #16): a client certificate asked for
+(`CertificateRequired`, also when a proxy's certificate page answers
+400 or 403, so it is never shown as a wrong passphrase), a proxy that
+wants its own login (`ProxyLogin`, with the page to open), a failed
+TLS handshake (`SecureConnectionFailed`), a cancelled request
+(`Cancelled`) and no answer (`NetworkError`). The setup form says each
+in its own words.
+
 # Sessions and lockout
 
 - The client asks for a session length in `sessionDurationSeconds`.
