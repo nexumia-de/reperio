@@ -23,7 +23,10 @@ jobs:
           ref: a74da6925d529501d48faa96d03c0a419f0b905f # v0.14.0
           path: phosh-toolkit
       - name: Install dependencies
+        # The runner image's package index goes stale when Ubuntu replaces
+        # a package (404 on the old .deb); refresh it first.
         run: |
+          sudo apt-get -o DPkg::Lock::Timeout=120 update -q
           sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 \
             install -y -q --no-install-recommends python3-venv python3-gi \
             gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-secret-1 \

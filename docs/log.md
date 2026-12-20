@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-20
+* **Update**: CI runs `apt-get update` before installing the test dependencies: the runner image's stale index fetched a replaced `gir1.2-gdkpixbuf-2.0` and failed with 404.
 * **Update**: Ring in silent mode made easy, Test can be stopped: the info button sits left of Ring's **Test** and its dialog offers **Allow Ringing**, which adds the app id to feedbackd's `allow-important` itself and keeps the entries there (`platform/important_apps.py`, `platform/gvdb.py` reads the user's dconf database, `platform/dconf.py` shares the writer with `location_setting.py`; manifest `--filesystem=xdg-config/dconf:ro`). The old text named Phosh Mobile Settings, which has no such setting. While a test runs, **Test** reads **Stop** and ends it at once (`ui/test_button.py`; `stop()` on Flash and Locate, `PortalLocator.stop()`). [Design](design.md#main-page), [Linux mapping](linux-mapping.md#commands), [architecture](architecture.md). Verified: pytest; dconf-service 0.40 write and GVDB read-back; screenshots at 360×720 and 1000×700. Not yet checked on the phone.
 
 ## 2026-12-17
