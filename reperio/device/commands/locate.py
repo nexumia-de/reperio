@@ -42,6 +42,10 @@ class Locate:
                          date=fix.time_ms or int(time.time() * 1000),
                          accuracy=fix.accuracy)]
 
+    def stop(self):
+        """End a running search; run() then answers the best fix so far."""
+        self._locator.stop()
+
 
 def _accuracy(args):
     for arg in args:

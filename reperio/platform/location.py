@@ -42,13 +42,20 @@ class Fix:
 
 class PortalLocator:
     """`locate(timeout)` blocks and answers the best Fix found within
-    `timeout` seconds, or None. `last` is the newest fix of any call."""
+    `timeout` seconds or until stop(), or None. `last` is the newest fix
+    of any call."""
 
     def __init__(self, new_location=None, idle_add=GLib.idle_add):
         self._new_location = new_location or _windowless_location
         self._idle_add = idle_add
         self.last = None
         self.error = ""
+        self._waiting = set()
+
+    def stop(self):
+        """End every running locate() now, from any thread."""
+        for done in list(self._waiting):
+            done.set()
 
     def locate(self, timeout=TIMEOUT, good_enough_m=GOOD_ENOUGH_M):
         done = threading.Event()
@@ -81,8 +88,12 @@ class PortalLocator:
                 location.stop()
             return False
 
+        self._waiting.add(done)
         self._idle_add(start)
-        done.wait(timeout)
+        try:
+            done.wait(timeout)
+        finally:
+            self._waiting.discard(done)
         self._idle_add(stop)
         self.error = failure[0] if failure and not best else ""
         if best:

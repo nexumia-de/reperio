@@ -13,7 +13,6 @@ try:
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gtk
     from reperio.ui import hero
-    from reperio.ui import commands_group
     from reperio.ui.commands_group import UNAVAILABLE
     from reperio.ui.preferences import PreferencesDialog
     from reperio.ui.ready import AUTOSTART_FAILED, FAILING_LINE, ReadyPage
@@ -184,20 +183,17 @@ def test_preferences_without_account_show_only_appearance(tmp_path):
     assert not hasattr(dialog, "instant")
 
 
-def test_ring_row_has_the_silent_mode_help(client):
+def test_ring_row_has_the_silent_mode_info_left_of_test(client):
     page = page_for(client)
     ring = [r for r in rows(page.commands) if r.get_title() == "Ring"][0]
-    help_buttons = []
-    child = ring.get_first_child()
+    buttons = []
 
     def walk(widget):
         while widget is not None:
-            if isinstance(widget, Gtk.Button) and \
-                    widget.get_tooltip_text() == "Ringing in silent mode":
-                help_buttons.append(widget)
+            if isinstance(widget, Gtk.Button):
+                buttons.append(widget)
             walk(widget.get_first_child())
             widget = widget.get_next_sibling()
-    walk(child)
-    assert len(help_buttons) == 1
-    assert "gsettings set" not in commands_group.SILENT_HELP
-    assert not hasattr(commands_group, "ALLOW_COMMAND")
+    walk(ring.get_first_child())
+    assert [b.get_tooltip_text() or b.get_label() for b in buttons] == [
+        "Ringing in silent mode", "Test"]

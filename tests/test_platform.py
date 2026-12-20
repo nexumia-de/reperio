@@ -1,6 +1,7 @@
 """platform: battery level, feedbackd and lock calls, the portal fix,
 on a fake bus."""
 import threading
+import time
 
 from reperio.platform import battery
 from reperio.platform.dbus import DBusUnavailable
@@ -100,3 +101,12 @@ def test_locator_failure():
     assert locator.locate(timeout=5) is None
     assert locator.error == "refused"
     assert threading.active_count() >= 1
+
+
+def test_locator_stop_ends_the_wait_at_once():
+    location = FakeLocation([(1.0, 2.0, 500.0)])
+    locator = PortalLocator(lambda: location, idle_add=_now)
+    threading.Timer(0.05, locator.stop).start()
+    started = time.monotonic()
+    assert locator.locate(timeout=30).accuracy == 500.0
+    assert time.monotonic() - started < 5 and location.stopped

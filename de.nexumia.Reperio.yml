@@ -22,8 +22,11 @@ finish-args:
   - --system-talk-name=org.freedesktop.login1
   # bluetooth on|off: the rfkill switch of gnome-settings-daemon.
   - --talk-name=org.gnome.SettingsDaemon.Rfkill
-  # gps on|off: org.gnome.system.location enabled in the user's dconf.
+  # gps on|off: org.gnome.system.location enabled in the user's dconf;
+  # Ring's Allow Ringing: feedbackd's allow-important.
   - --talk-name=ca.desrt.dconf
+  # Reading allow-important before adding to it (reperio/platform/gvdb.py).
+  - --filesystem=xdg-config/dconf:ro
   # The autostart entry of the device client; Phosh has no Background
   # portal (reperio/setup/autostart.py).
   - --filesystem=xdg-config/autostart:create

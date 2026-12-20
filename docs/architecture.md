@@ -68,7 +68,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/parser.py` | command line to command and arguments |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`. No GTK |
-| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py`; `preferences.py`; `text.py` (times in words) ([design](design.md)) |
+| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app

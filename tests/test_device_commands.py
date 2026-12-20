@@ -1,5 +1,6 @@
 """device/commands: locate, ring, lock, flash, ringermode and the on/off
 switches on fakes of their services."""
+import threading
 import pytest
 
 from reperio.device.commands import locate as locate_module
@@ -236,3 +237,11 @@ def test_switch_on_off_and_query():
     assert target.values == [True, False]
     assert command.available() == (True, "")
     assert Switch(Target(False), "missing").available() == (False, "missing")
+
+
+def test_flash_stop_ends_the_blinking_and_restores():
+    torch = Torch(brightness=40)
+    flash = Flash(torch)
+    threading.Timer(0.2, flash.stop).start()
+    flash.run(())
+    assert len(torch.levels) < 21 and torch.levels[-1] == 40
