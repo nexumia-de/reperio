@@ -92,7 +92,7 @@ def test_the_same_command_again_replaces_the_running_one():
     rig.loop.run_once()
     rig.send("locate", T0 + 1)
     rig.loop.run_once()
-    assert first.ended.wait(5) and not second.stopped.is_set()
+    assert first.stopped.is_set() and not second.stopped.is_set()
     assert first.step(FIXED) is False
     assert second.step(BETTER) is True
     assert rig.locations() == [BETTER]
@@ -105,7 +105,7 @@ def test_nothing_is_uploaded_or_started_after_stop():
     rig.send("locate")
     rig.loop.run_once()
     rig.loop.stop()
-    assert first.ended.wait(5)
+    assert first.stopped.is_set()
     assert first.step(FIXED) is False
     rig.send("locate", T0 + 1)
     rig.loop.run_once()
@@ -151,7 +151,7 @@ def test_a_refused_upload_ends_it(error):
     rig.loop.run_once()
     rig.api.fail["post_items"] = error
     assert steps.step(FIXED) is False
-    assert steps.ended.wait(5)
+    assert steps.stopped.is_set()
     assert steps.step(BETTER) is False
     assert [c[0] for c in rig.api.calls].count("post_items") == 1
 

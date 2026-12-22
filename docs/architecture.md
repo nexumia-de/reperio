@@ -145,6 +145,26 @@ Failures:
   them on the server, as FMD Android does. An answer whose upload
   failed is lost; the controller repeats the command.
 
+Logs hold item ids, the names of FMD's commands, the reason a command
+is unavailable and exception types. A command text that does not parse
+is not logged at all (it may be a mistyped secret); arguments, answers
+and exception messages never are.
+
+`Poller` (`device/wakeup/poll.py`) checks at once and then every 300
+seconds. After a failed check it waits twice the interval, doubling per
+failure in a row up to 6 times the interval (30 minutes), and never
+less than the failure asked for; the first success returns to the
+interval. An unexpected exception is logged by type and waits the
+maximum. `Poller.run(stop)` blocks in a thread of its own on a
+`threading.Event`; it uses no GLib, and since a cycle blocks (HTTP)
+it needs that thread anyway.
+
+A push calls `Service.wake()`: a check in a thread of its own; a wake
+during that check runs one more check after it. Checks of the poller
+and of wakes are serialised by the loop's lock. After each good check
+`Service.after_check` lets the Push setting retry a failed upload of
+the push URL.
+
 ## Answers after the cycle
 
 `locate` searches for minutes ([why](linux-mapping.md#quick-fix-first)).
@@ -160,29 +180,9 @@ the cycle ends and a `ring` sent meanwhile is not held up.
   waits for the lock during a logout checks this once it has the lock
   and uploads nothing.
 - `Locked`, `Forbidden` and `NotLoggedIn` end the follow-up, so that it
-  never adds failed logins to a locked account.
+  adds at most one failed login to a locked account.
 - Follow-ups live in memory only. When the app ends, the search is gone;
   what was posted stays.
-
-Logs hold item ids, the names of FMD's commands, the reason a command
-is unavailable and exception types. A command text that does not parse
-is not logged at all (it may be a mistyped secret); arguments, answers
-and exception messages never are.
-
-`Poller` (`device/wakeup/poll.py`) checks at once and then every 300
-seconds. After a failed check it waits twice the interval, doubling per
-failure in a row up to 6 times the interval (30 minutes), and never
-less than the failure asked for; the first success returns to the
-interval. An unexpected exception is logged by type and waits the
-maximum. `Poller.run(stop)` blocks in a thread of its own on a
-`threading.Event`; it uses no GLib, and since a cycle blocks (HTTP,
-later a GPS fix) it needs that thread anyway.
-
-A push calls `Service.wake()`: a check in a thread of its own; a wake
-during that check runs one more check after it. Checks of the poller
-and of wakes are serialised by the loop's lock. After each good check
-`Service.after_check` lets the Push setting retry a failed upload of
-the push URL.
 
 # Secrets
 
