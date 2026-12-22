@@ -75,12 +75,20 @@ a Problem…** and **About Find My Device**. Top to bottom:
 4. **Remote Commands** (`ui/commands_group.py`): plain action rows in
    task order Locate, Ring, Lock, Flash, Sound Mode, Location
    Services, Bluetooth, each with an icon and what it does; Locate,
-   Ring and Flash have **Test**. A command that cannot run shows a
-   warning icon and "Not available on this system"; the technical
-   reason goes to the log only. Ring has an info button ("Ringing in
-   Silent Mode") with the `gsettings` command that lets feedbackd ring
-   in silent mode, which the Flatpak cannot set itself; the Test toast
-   points to it.
+   Ring and Flash have **Test** (`ui/test_button.py`), which reads
+   **Stop** (destructive style) while the test runs and ends it at
+   once; Ring's test keeps **Stop** for its 5 seconds. A command that
+   cannot run shows a warning icon and "Not available on this
+   system"; the technical reason goes to the log only. Ring has an
+   info button left of **Test** ("Ringing in Silent Mode",
+   `ui/silent_mode.py`): when the app may not ring in silent mode yet,
+   the dialog explains it and offers **Allow Ringing**, which adds the
+   running app id to feedbackd's important apps and keeps the entries
+   there ([Linux mapping](linux-mapping.md#commands), `ring`); when
+   already allowed it says so; when the setting cannot be read it
+   names the setting and shows the app id to add, never a command that
+   overwrites the list. Until allowed, the Test toast points to the
+   info button.
 5. **Messages From the Server**, only when there are any: the message
    as title, the time as subtitle.
 

@@ -50,8 +50,11 @@ class PortalLocator:
         self.last = None
         self.error = ""
 
-    def locate(self, timeout=TIMEOUT, good_enough_m=GOOD_ENOUGH_M):
-        done = threading.Event()
+    def locate(self, timeout=TIMEOUT, good_enough_m=GOOD_ENOUGH_M,
+               done=None):
+        """`done` (threading.Event) ends this call early when the caller
+        sets it; a good enough fix or a failure sets it too."""
+        done = done or threading.Event()
         best = []
         failure = []
         holder = {}

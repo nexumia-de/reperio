@@ -25,13 +25,15 @@ class Locate:
     def available(self):
         return AVAILABLE
 
-    def run(self, args):
+    def run(self, args, done=None):
+        """`done` (threading.Event) ends this search early once it is
+        set; the answer is then the best fix so far."""
         if args and all(a == "last" for a in args):
             fix, provider = self._locator.last, PROVIDER_LAST
         else:
             accuracy = _accuracy(args)
-            fix = (self._locator.locate(good_enough_m=accuracy)
-                   if accuracy else self._locator.locate())
+            fix = (self._locator.locate(good_enough_m=accuracy, done=done)
+                   if accuracy else self._locator.locate(done=done))
             provider = PROVIDER
             if fix is None:
                 fix, provider = self._locator.last, PROVIDER_LAST

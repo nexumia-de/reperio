@@ -1,5 +1,7 @@
 """device/commands: locate, ring, lock, flash, ringermode and the on/off
 switches on fakes of their services."""
+import threading
+
 import pytest
 
 from reperio.device.commands import locate as locate_module
@@ -18,7 +20,7 @@ class Locator:
         self.last = last
         self.asked = []
 
-    def locate(self, timeout=90, good_enough_m=30):
+    def locate(self, timeout=90, good_enough_m=30, done=None):
         self.asked.append(good_enough_m)
         if self.fix is not None:
             self.last = self.fix
@@ -183,7 +185,7 @@ class Torch:
 def test_flash_blinks_ten_times_and_restores():
     torch = Torch(brightness=40)
     sleeps = []
-    assert Flash(torch, sleeps.append).run(()) is None
+    assert Flash(torch, lambda done, s: sleeps.append(s)).run(()) is None
     assert torch.levels == [255, 0] * 10 + [40]
     assert sum(sleeps) == 10
 
@@ -196,7 +198,7 @@ def test_flash_restores_after_a_failure():
                 raise OSError("no")
     torch = Failing(brightness=7)
     with pytest.raises(OSError):
-        Flash(torch, lambda s: None).run(())
+        Flash(torch, lambda done, s: None).run(())
     assert torch.levels == [255, 7]
 
 
@@ -236,3 +238,19 @@ def test_switch_on_off_and_query():
     assert target.values == [True, False]
     assert command.available() == (True, "")
     assert Switch(Target(False), "missing").available() == (False, "missing")
+
+
+def test_flash_stop_ends_the_blinking_and_restores():
+    torch = Torch(brightness=40)
+    done = threading.Event()
+    threading.Timer(0.2, done.set).start()
+    Flash(torch).run((), done)
+    assert torch.levels == [255, 40]
+
+
+def test_flash_stopped_before_it_began_does_not_blink():
+    torch = Torch(brightness=40)
+    done = threading.Event()
+    done.set()
+    Flash(torch).run((), done)
+    assert torch.levels == [40]
