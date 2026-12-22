@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-22
+* **Update**: Style preference checked for issue #19: Follow System, Light and Dark were already in the preferences since the main page redesign of 2026-12-16 ([preferences](design.md#preferences)). New test `test_style_choice_is_applied_and_kept`: choosing Dark sets `FORCE_DARK`, writes `appearance.json` and a newly opened dialog shows Dark; `PreferencesDialog.style_row` exposes the row for it. Verified: pytest.
 * **Update**: Review of the Stop and Allow Ringing change: **Stop** pressed before a test has begun now ends it too, and it ends only the test, not a `locate` or `flash` from the server (`run(args, done)` instead of `stop()` on Flash and Locate; for Ring, Stop waits for the ring to begin, then ends it). A dconf folder the app cannot see counts as unreadable, so **Allow Ringing** never replaces a list it did not read. The texts name the app Find My Device, the toasts fit 360 px and the info button shows an “i”, not a light bulb. [Linux mapping](linux-mapping.md#commands). Verified: pytest; dconf-service 0.40 on a private bus; screenshots at 360×720 and 1000×700. Not checked on the phone.
 
 ## 2026-12-20
