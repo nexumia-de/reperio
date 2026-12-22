@@ -1,25 +1,30 @@
 """Command line to command name and arguments (docs/fmd-commands.md).
 
-Over FMD Server the line has no keyword and no password, so it is
-`<command> <options>`. The SMS transport will later strip
-`<keyword> <password>` before calling `parse`; that is not built here.
+The line is `[<pin>] <command> <options>`, without FMD's keyword: over
+FMD Server there is none, the SMS transport will strip it. Whoever
+calls `parse` decides what the PIN allows; it is a secret and appears
+in no error and no repr. Mirrors upstream's `commands/CommandParser.kt`
+(fmd-android 39b8e003).
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 class ParseError(ValueError):
     """The line is not a valid command."""
 
 
-class UnknownCommand(ParseError):
-    """The command name is not one FMD defines."""
+class HelpLoop(ParseError):
+    """The line names so many commands that it looks like the answer to
+    `help` coming back."""
 
 
 @dataclass(frozen=True)
 class Command:
     name: str
     args: tuple = ()
+    # The access password in front of the command; None without one.
+    pin: str | None = field(default=None, repr=False)
 
 
 _ON_OFF = {"on", "off"}
@@ -63,19 +68,28 @@ def tokenize(line: str) -> tuple:
 
 
 _PROVIDERS = {"last", "all", "cell", "fused", "gps"}
-_ACC = re.compile(r"acc=(-?\d+)\Z")
+_ACC = re.compile(r"acc=([+-]?\d+)\Z")
+
+
+def _acc(word: str) -> tuple:
+    """(`acc=<int>`,) in plain decimal for a number Kotlin's `toInt()`
+    accepts (sign, 32 bits), else ()."""
+    match = _ACC.match(word)
+    try:
+        value = int(match[1]) if match else None
+    except ValueError:  # more digits than Python converts
+        value = None
+    if value is None or not -2**31 <= value < 2**31:
+        return ()
+    return (f"acc={value}",)
 
 
 def _locate_args(words: tuple) -> tuple:
     """Providers and `acc=<int>`; unknown words are ignored as upstream."""
-    args = [w for w in words if w in _PROVIDERS]
-    for word in words:
-        if _ACC.match(word):  # upstream: first acc= word; bad number = none
-            args.append(word)
-            break
-        if word.startswith("acc="):
-            break
-    return tuple(args)
+    providers = tuple(w for w in words if w in _PROVIDERS)
+    # Upstream: only the first acc= word counts; a bad number is none.
+    acc = next((w for w in words if w.startswith("acc=")), "")
+    return providers + _acc(acc)
 
 
 def _check_choices(name: str, args: tuple) -> None:
@@ -87,35 +101,61 @@ def _check_choices(name: str, args: tuple) -> None:
             raise ParseError(f"{name}: unexpected option {arg!r}")
 
 
-def parse(line: str) -> Command:
-    """Parse one command line; raise ParseError or UnknownCommand."""
+# Upstream's limit: this many command names in one line are no command.
+_HELP_LOOP = 3
+
+
+def _is_help_loop(line: str) -> bool:
+    """As upstream: names are searched anywhere in the raw line, case
+    sensitive, so `ringermode` counts for `ring` too."""
+    return sum(name in line for name in NAMES) >= _HELP_LOOP
+
+
+def parse(line: str, *, text_answers: bool = True) -> Command:
+    """Parse one command line; raise ParseError.
+
+    A first word that is no command name is the PIN, the second one is
+    the command then. A PIN with no or an unknown command is `help`, as
+    upstream.
+
+    `text_answers`: the channel sends answers as text, which could come
+    back as a command; a line that looks like one raises HelpLoop."""
     words = tokenize(line)
     if not words:
         raise ParseError("empty command")
+    if text_answers and _is_help_loop(line):
+        raise HelpLoop("too many command names")
+    pin = None
+    if words[0].lower() not in _KNOWN:
+        pin, words = words[0], words[1:]
+        if not words or words[0].lower() not in _KNOWN:
+            return Command("help", (), pin)
     name = words[0].lower()
-    words = words[1:]
-    if name not in _KNOWN:
-        raise UnknownCommand(name)
+    return Command(name, _args(name, words[1:]), pin)
+
+
+def _args(name: str, words: tuple) -> tuple:
+    """The checked arguments of a known command."""
     if name == "lock":
         # Upstream joins the tokens with one space.
-        return Command(name, (" ".join(words),) if words else ())
+        return (" ".join(words),) if words else ()
     if name == "locate":
-        return Command(name, _locate_args(words))
+        return _locate_args(words)
     if name == "ring":
         if len(words) > 1 or (
             words and words[0] != "long" and not words[0].isdigit()
         ):
             raise ParseError("ring: expected [long] or a number of seconds")
-        return Command(name, words)
+        return words
     if name == "camera":
         sides = [w for w in words if w in ("front", "back")]
         flash = [w for w in words if w == "flash"]
         if len(sides) + len(flash) != len(words) or len(sides) > 1 or len(flash) > 1:
             raise ParseError("camera: expected [front|back] [flash]")
-        return Command(name, words)
+        return words
     if name == "delete":
         if len(words) > 2 or (len(words) == 2 and words[1] != "dryrun"):
             raise ParseError("delete: expected <password> [dryrun]")
-        return Command(name, words)
+        return words
     _check_choices(name, words)
-    return Command(name, words)
+    return words

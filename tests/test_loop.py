@@ -116,6 +116,9 @@ def test_malformed_items_are_deleted_where_possible():
 
 @pytest.mark.parametrize("text", [
     "selfdestruct " + SECRET_ARG,       # not an FMD command
+    SECRET_ARG,                         # read as a PIN
+    SECRET_ARG + " selfdestruct",
+    SECRET_ARG + " ring soon",
     "ring " + SECRET_ARG,               # bad option
     "lock " + SECRET_ARG,               # known, nothing registered
     "   ",
@@ -130,6 +133,17 @@ def test_unknown_or_unsupported_commands_are_deleted_once(text, caplog):
     assert rig.state.last == T0  # authentic: it counts, never comes back
     assert SECRET_ARG not in caplog.text
     assert rig.loop.run_once() == 0
+
+
+@pytest.mark.parametrize("text", [
+    "locate gps ring lock",             # no help-loop guard on this route
+    "1234 locate",                      # a PIN changes nothing here
+])
+def test_server_commands_need_no_guard_and_no_pin(text):
+    rig = Rig()
+    rig.send(text)
+    assert rig.loop.run_once() == 1
+    assert len(rig.locate.runs) == 1
 
 
 def test_command_that_is_not_utf8_is_deleted():
