@@ -143,7 +143,9 @@ class Loop:
     def _run(self, item_id, plaintext):
         """(answers, 1 if the command ran else 0)."""
         try:
-            command = parser.parse(items.parse_command(plaintext))
+            # Answers are data items: no text can come back as a command.
+            command = parser.parse(items.parse_command(plaintext),
+                                   text_answers=False)
         except (items.ItemError, parser.ParseError) as error:
             # The text may be anything, a mistyped secret included.
             log.warning("dropping command %s: %s", item_id,

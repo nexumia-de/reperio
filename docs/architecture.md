@@ -67,7 +67,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
-| `device/parser.py` | command line to command and arguments |
+| `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`. No GTK |
 | `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
