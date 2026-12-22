@@ -100,7 +100,7 @@ def test_flow(tmp_path, monkeypatch, app):
     keys = KeyStore(Keyring())
     calls = []
 
-    def fake_connect(server, username, passphrase, create, token):
+    def fake_connect(server, username, passphrase, create, token, keys):
         calls.append((server, username, create, token))
         keys.save(b"m" * 32, b"p" * 32)
 

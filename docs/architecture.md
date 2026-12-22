@@ -59,7 +59,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/crypto.py` | key schedule, seal/open, item encryption ([protocol](fmd-server-protocol.md)); pure functions on bytes |
 | `fmd/api.py` | the REST calls and their errors ([API](fmd-server-api.md)); no crypto |
 | `fmd/account.py` | register, login, token refresh, passphrase change, deletion: joins crypto and api; its errors are messages for the user |
-| `fmd/keys.py` | `K_master` and `K_pwk` in the keyring, behind `KeyStore`; takes any object with `store`, `lookup`, `clear` |
+| `fmd/keys.py` | `K_master` and `K_pwk` in the keyring, behind `KeyStore`; takes any object with the methods of the toolkit's `Keyring` |
 | `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
 | `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
@@ -197,8 +197,9 @@ After a reboot the device client starts only with the user session,
 after the login at the greeter, and PAM has unlocked the login keyring
 by then; the lock screen does not lock it again. With a locked login
 keyring the lookup opens gnome-keyring's password prompt and waits; when
-the prompt is dismissed, the service currently ends without a word (#69;
-[secrets after boot](linux-mapping.md#secrets-after-boot)). Logs and
+the prompt is dismissed, the service stays, notifies and asks again only
+when the user does
+([secrets after boot](linux-mapping.md#secrets-after-boot)). Logs and
 problem reports never contain keys, tokens, coordinates or command
 arguments.
 
@@ -208,13 +209,18 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   `de.nexumia.Reperio`, each 32 bytes as Base64. Server address and
   username are not secrets and are not kept there; the caller passes
   them in. A missing or damaged entry reads as "not logged in"
-  (`NotLoggedIn`), which is also what a keyring left locked looks like:
-  `phosh_toolkit.keyring` answers `None` for both.
+  (`NotLoggedIn`). At start, `KeyStore.available()` tells that from a
+  keyring that could not be asked (`KeyringUnavailable`).
+- `Client.start_saved()` is the only reader of the saved account. Calls
+  during a read share it, so the application's start and its window open
+  one password prompt, not two. `Client.locked` keeps the process alive
+  without a service.
 - Without a Secret Service or Secret portal the toolkit keeps secrets
   in memory for the session, so the phone stops being findable at the
-  next start until the user enters the passphrase again. The setup page
-  has to say so (nexumia-de/phosh-toolkit#97 lets an app ask the
-  keyring).
+  next start until the user enters the passphrase again. The main page
+  says so (`Client.session_only`, [design](design.md#main-page)). The
+  copy is in one `Keyring` object, so the account form signs in with the
+  client's `KeyStore`, not one of its own.
 - `Account.call(request, *args)` is the only way to an authenticated
   call: it adds the token and, on 401, logs in again with `K_pwk` and
   repeats the call once. A token that was fetched for this very call is

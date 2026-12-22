@@ -54,7 +54,11 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 "Find My Device"; the main menu has **Preferences** (Ctrl+,), **Report
 a Problem…** and **About Find My Device**. Top to bottom:
 
-1. **Banners** (`AdwBanner`, only for lasting problems): "The server
+1. **Banners** (`AdwBanner`, only for lasting problems): "The keyring
+   could not be unlocked" with **Unlock** (opens the keyring's password
+   prompt again; when that fails, a toast "The keyring is still
+   locked"); "The keyring did not save the account. This phone can be
+   found only until the next restart." without a button; "The server
    could not be reached" with **Try Again** (checks at once), and "This
    phone stops being findable after a restart" with **Turn On** (writes
    the autostart entry again; on failure a toast "Could not turn on
@@ -67,6 +71,7 @@ a Problem…** and **About Find My Device**. Top to bottom:
    | connected | location, `accent` | This Phone Can Be Found | Last contact just now / 5 minutes ago / at 14:03 / on 16 Dec |
    | starting | location, `dimmed` | Connecting… | – |
    | failing | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the server can be reached again |
+   | keyring locked | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the keyring is unlocked |
 
 3. **When It Is Lost**, described "Open the web address on another
    device and sign in with your username and passphrase": `.property`
@@ -130,3 +135,8 @@ Out confirmation, dark style. No value collapses to "…".
 `reperio --service` calls `Gio.Application.hold()` and shows no window,
 so the device loop can run in the background later. Starting the app
 again activates the running instance and opens the window.
+
+When the keyring stays locked at login, a notification says "This Phone
+Cannot Be Found" / "The keyring could not be unlocked. Open Find My
+Device to try again." (`platform/keyring_notice.py`). A tap opens the
+window, which asks the keyring again.

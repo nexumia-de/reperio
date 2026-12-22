@@ -53,8 +53,9 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/phosh-toolkit.git
-        tag: v0.14.0
-        commit: a74da6925d529501d48faa96d03c0a419f0b905f
+        # Commit of nexumia-de/phosh-toolkit#159 (Keyring.read), not in a
+        # tag yet: replace with the first tag after v0.17.0.
+        commit: 062e05815f467947e56bd5816835d64608e2d8a5
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$

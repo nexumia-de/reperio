@@ -300,8 +300,8 @@ on the phone):
   xdg-desktop-portal[^xdp-secret] nor libsecret sets a time limit. With
   the right password it succeeds. When the prompt is dismissed, the portal
   returns an error, libsecret fails the lookup, and
-  `phosh_toolkit.keyring` logs it and answers `None`. The next lookup
-  prompts again. Reproduced 2026-12-22 on a desktop bus with
+  `phosh_toolkit.keyring`'s `read()` raises `KeyringUnavailable`. The
+  next lookup prompts again. Reproduced 2026-12-22 on a desktop bus with
   gnome-keyring 46.1 and a stand-in for the prompter (locked: "Unlock
   Login Keyring"; unlocked: no prompt); how Phosh shows it was not
   looked at.
@@ -318,13 +318,22 @@ waits for a person. It breaks in two cases:
 - The login keyring's password is not the login password. The keyring
   stays locked after login, and the `--service` start opens the
   keyring's prompt. The client starts once the password is entered.
-  When the prompt is dismissed, `Client.read_config` sees no keys and
-  the process ends without a word; the phone stays unfindable until
-  the user opens Reperio. #69 makes the client say so instead of
-  ending. It must not look the keys up again on a timer: each lookup
-  would prompt again.
-- The Secret portal is missing: the keys were never saved (above), and
-  the process ends the same way.
+  When the prompt is dismissed, the process stays, sends the
+  notification "This Phone Cannot Be Found" and waits
+  (`Client.locked`). It looks the keys up again only when the user opens
+  the window or taps **Unlock** in its banner, never on a timer: each
+  lookup prompts again.
+- The Secret portal is missing: the keys were never saved (above). The
+  main page says after signing in that the phone can be found only until
+  the next restart (`Client.session_only`). After the restart the process
+  stays and notifies as with a dismissed prompt; **Unlock** cannot help
+  then, signing out and in again does until the next restart.
+
+Checked 2026-12-22 without a phone: `reperio --service` with libsecret
+0.21.4's file backend and a mock Secret portal on a private bus. The
+portal refused once: the process stayed and notified, with one
+`RetrieveSecret` call. Activated again with the portal answering: a
+second call, the client started, the notification was withdrawn.
 
 Not run end to end: Reperio had no account on the phone when it was
 checked. The first reboot with an account set up confirms the chain in

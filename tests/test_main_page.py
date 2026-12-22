@@ -54,6 +54,7 @@ class Client:
         self.service = service
         self.push = None
         self.config = CONFIG
+        self.locked = self.session_only = False
         self.autostart = autostart
         self.can_enable = True
         self.checks = 0

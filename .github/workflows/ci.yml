@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nexumia-de/phosh-toolkit
-          ref: a74da6925d529501d48faa96d03c0a419f0b905f # v0.14.0
+          ref: 062e05815f467947e56bd5816835d64608e2d8a5 # nexumia-de/phosh-toolkit#159, not in a tag yet
           path: phosh-toolkit
       - name: Install dependencies
         # The runner image's package index goes stale when Ubuntu replaces

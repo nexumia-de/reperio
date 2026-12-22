@@ -1,5 +1,6 @@
 """What the application does when it registers on the session bus: it
-exports the UnifiedPush connector and applies the kept style (in a child
+exports the UnifiedPush connector and applies the kept style, and what
+--service does with a keyring that stays locked at first (in a child
 process on a private bus, so that Gio's session bus is that one and the
 XDG folders are the test's)."""
 import os
@@ -54,6 +55,44 @@ print(Adw.StyleManager.get_default().get_color_scheme().value_nick)
 """
 
 
+# The autostart entry with a locked keyring, then the user taps the
+# notification (activate) and unlocks it.
+LOCKED_CHILD = r"""
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import GLib
+from phosh_toolkit.keyring import KeyringUnavailable
+from reperio import application, client
+from reperio.setup import config
+config.store().save(config.AccountConfig("https://fmd.example.org", "alice"))
+state = {"locked": True}
+class Keys:
+    def available(self):
+        if state["locked"]:
+            raise KeyringUnavailable("prompt dismissed")
+        return True
+    def session_only(self):
+        return False
+client.KeyStore = Keys
+client.Client.start = lambda self, config: (
+    setattr(self, "locked", False), setattr(self, "service", None),
+    print("started", config.username), GLib.idle_add(sys.exit, 0))
+class App(application.Application):
+    def send_notification(self, name, notification):
+        print("notified", name, self.props.active_window)
+        GLib.timeout_add(300, self.tapped)
+    def tapped(self):
+        print("alive")
+        state["locked"] = False
+        self.activate()
+        print("window", self.props.active_window is not None)
+App().run(["reperio", "--service"])
+print("ended")
+"""
+
+
 def run_child(code, bus, folder):
     env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=bus,
                XDG_CONFIG_HOME=str(folder), XDG_DATA_HOME=str(folder),
@@ -79,3 +118,10 @@ def test_kept_style_is_applied_at_start(bus_address, tmp_path,  # noqa: F811
         appearance.store(tmp_path / APP_ID / "appearance.json").save(
             appearance.Appearance(style=kept))
     assert run_child(STYLE_CHILD, bus_address, tmp_path).strip() == scheme
+
+
+def test_service_stays_and_says_so_when_the_keyring_is_locked(
+        bus_address, tmp_path):  # noqa: F811
+    out = run_child(LOCKED_CHILD, bus_address, tmp_path).split("\n")
+    assert out[:4] == ["notified keyring None", "alive", "window True",
+                       "started alice"]
