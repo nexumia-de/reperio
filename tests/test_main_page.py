@@ -183,6 +183,26 @@ def test_preferences_without_account_show_only_appearance(tmp_path):
     assert not hasattr(dialog, "instant")
 
 
+def test_style_choice_is_applied_and_kept(tmp_path):
+    Adw.init()
+    store = appearance.store(tmp_path / "a.json")
+    dialog = PreferencesDialog(store, None)
+    labels = dialog.style_row.get_model()
+    assert [labels.get_string(i) for i in range(labels.get_n_items())] == [
+        "Follow System", "Light", "Dark"]
+    assert dialog.style_row.get_selected() == 0
+    manager = Adw.StyleManager.get_default()
+    try:
+        dialog.style_row.set_selected(2)
+        assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_DARK
+        assert appearance.store(tmp_path / "a.json").load().style == "dark"
+        reopened = PreferencesDialog(appearance.store(tmp_path / "a.json"),
+                                     None)
+        assert reopened.style_row.get_selected() == 2
+    finally:
+        manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
+
+
 def test_ring_row_has_the_silent_mode_info_left_of_test(client):
     page = page_for(client)
     ring = [r for r in rows(page.commands) if r.get_title() == "Ring"][0]

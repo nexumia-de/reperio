@@ -24,8 +24,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         self._appearance_store = appearance_store
         looks = Adw.PreferencesGroup(title="Appearance")
-        looks.add(style.style_row(appearance_store.load().style,
-                                  self._style_changed))
+        self.style_row = style.style_row(appearance_store.load().style,
+                                         self._style_changed)
+        looks.add(self.style_row)
         page.add(looks)
 
         config = client.config if client is not None else None
