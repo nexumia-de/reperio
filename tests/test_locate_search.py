@@ -168,3 +168,17 @@ def test_from_the_command_to_the_server_over_the_main_loop():
     location.handlers["changed"](location, 1.1, 2.1, 12.0)
     wait_for(lambda: not location.running)
     assert [a.accuracy for a in rig.locations()] == [25000.0, 12.0]
+
+
+@pytest.mark.parametrize("script, posted", [
+    ((25000, 12), [25000, 12]),
+    ((25000, 9000, 4000, 800), [25000, 800]),   # nothing in between
+    ((1000, 900, 800), [1000]),                 # a small gain is not worth it
+    ((12,), [12])])
+def test_few_answers_for_a_channel_that_costs_money(script, posted):
+    answers = []
+    locator = Locator(*script)
+    LocateSearch(locator, Locate(locator, lambda: 81)._answer, 30,
+                 0.05, 0.01).run(lambda a: answers.append(a) or True,
+                                 few=True)
+    assert [a.accuracy for a in answers] == posted

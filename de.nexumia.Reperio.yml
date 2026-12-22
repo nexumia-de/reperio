@@ -20,6 +20,9 @@ finish-args:
   - --system-talk-name=org.freedesktop.UPower
   # flash: the torch LED through logind's Session.SetBrightness.
   - --system-talk-name=org.freedesktop.login1
+  # Commands by SMS: ModemManager, which receives and sends them
+  # (reperio/platform/sms_modem.py).
+  - --system-talk-name=org.freedesktop.ModemManager1
   # bluetooth on|off: the rfkill switch of gnome-settings-daemon.
   - --talk-name=org.gnome.SettingsDaemon.Rfkill
   # gps on|off: org.gnome.system.location enabled in the user's dconf;

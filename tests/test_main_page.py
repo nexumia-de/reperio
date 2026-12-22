@@ -25,6 +25,7 @@ from reperio.device.commands import Registry  # noqa: E402
 from reperio.device.wakeup.unifiedpush.summary import POLLING  # noqa: E402
 from reperio.setup import appearance  # noqa: E402
 from reperio.setup.config import AccountConfig  # noqa: E402
+from reperio.setup.sms_config import SmsConfig  # noqa: E402
 
 CONFIG = AccountConfig(server="https://server.fmd-foss.org",
                        username="demo-phone")
@@ -54,10 +55,15 @@ class Client:
         self.service = service
         self.push = None
         self.config = CONFIG
+        self.sms = SmsConfig()
+        self.sms_modem_present = None
         self.autostart = autostart
         self.can_enable = True
         self.checks = 0
         self._listeners = []
+
+    def sms_config(self):
+        return self.sms
 
     def connect(self, listener):
         self._listeners.append(listener)

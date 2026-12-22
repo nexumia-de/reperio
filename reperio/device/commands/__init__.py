@@ -1,6 +1,6 @@
 """The command contract of the device and the registry the loop
 dispatches through (docs/architecture.md, "Command contract"). The
-commands themselves are one file each in this package; none exists yet.
+commands themselves are one file each in this package.
 
 A command is any object with:
 
@@ -13,14 +13,15 @@ A command is any object with:
     run(args) -> iterable of answers, or None
         Do it. `args` is the tuple device/parser.py made of the command
         line. Answers are reperio.fmd.items.Location or Picture; the
-        loop encrypts and uploads them. Blocks; called from the loop's
-        worker thread, only after available() said yes. An exception
+        loop encrypts and uploads them, the SMS transport
+        (reperio/device/sms/) writes them as text. Blocks; called from
+        the worker thread of either, so also at the same time, only after available() said yes. An exception
         means "failed": the loop logs its type and goes on. Flash and
         Locate also take run(args, done): setting the threading.Event
         `done` ends that run early (the main page's Stop).
 
         An answer that takes longer than a cycle of the loop should is
-        a FollowUp among the answers: the loop runs it in a thread of
+        a FollowUp among the answers: the caller runs it in a thread of
         its own (reperio/device/follow_ups.py) and goes on.
 
 No GTK.
@@ -33,9 +34,10 @@ AVAILABLE = (True, "")
 class FollowUp:
     """The part of a command that goes on after run() returned."""
 
-    def run(self, post):
-        """Blocks until done. `post(answer)` uploads one Location or
-        Picture and says whether that worked. An exception means
+    def run(self, post, few=False):
+        """Blocks until done. `post(answer)` sends one Location or
+        Picture and says whether that worked. `few`: every answer costs
+        money (an SMS), so only those that matter. An exception means
         "failed", as in a command's run()."""
         raise NotImplementedError
 

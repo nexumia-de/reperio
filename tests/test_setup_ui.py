@@ -28,6 +28,7 @@ from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
 from reperio.fmd import errors  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
+from reperio.setup import sms_config  # noqa: E402
 
 
 def wait_for(condition, seconds=5):
@@ -90,6 +91,26 @@ class FakePush:
         self.forgotten = True
 
 
+class FakeSms:
+    made = []
+
+    def __init__(self, commands, config, changed):
+        self.commands, self.configs = commands, [config]
+        self.changed = changed
+        self.running = None
+        self.modem_present = None
+        self.made.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+    def update(self, config):
+        self.configs.append(config)
+
+
 @pytest.fixture
 def app():
     Adw.init()
@@ -109,7 +130,9 @@ def test_flow(tmp_path, monkeypatch, app):
     client = Client(store, keys, registry=Registry(),
                     state_path=tmp_path / "device.json",
                     service_cls=FakeService, home=tmp_path,
-                    bus=object(), push_cls=FakePush)
+                    bus=object(), push_cls=FakePush,
+                    sms_store=sms_config.store(tmp_path / "sms.json"),
+                    sms_cls=FakeSms)
     win = window_module.Window(None, store=store, keys=keys, client=client)
     nav = win._nav
     wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
@@ -159,8 +182,23 @@ def test_flow(tmp_path, monkeypatch, app):
     row.set_selected(2)
     assert push.chosen == ["off"]
 
+    # Commands by SMS: off at first, then on, changed, and off with the
+    # account; the setting stays.
+    FakeSms.made.clear()
+    prefs.sms.switch.set_active(True)
+    sms, = FakeSms.made
+    assert sms.running and sms.commands is client.service.commands
+    prefs.sms.add_number("+491711234567")
+    assert FakeSms.made == [sms]
+    assert sms.configs[-1].numbers == ["+491711234567"]
+    wait_for(ready.sms_row.get_visible)
+    assert "allowed number" in ready.sms_row.get_subtitle()
+
     service = client.service
     win.sign_out()
+    assert not sms.running
+    assert sms_config.load(
+        sms_config.store(tmp_path / "sms.json")).usable
     assert isinstance(nav.get_visible_page(), WelcomePage)
     assert not store.load().complete
     wait_for(lambda: service.account.logged_out)

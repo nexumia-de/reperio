@@ -63,8 +63,8 @@ same honesty per command ([Linux mapping](linux-mapping.md)).
 `fmd/items.py` builds and parses the item plaintexts below;
 `device/parser.py` turns a command line `[<PIN>] <command> <options>`
 into a name, arguments and the PIN (the access password). The line has
-no keyword: over FMD Server there is none, and the SMS transport (#70,
-not built) strips it, then checks sender and PIN. As upstream's
+no keyword: over FMD Server there is none, and the
+[SMS transport](#over-sms) strips it, then checks sender and PIN. As upstream's
 `CommandParser.kt`[^parser]:
 
 - **PIN.** A first word that is no command name, in any case, is the PIN
@@ -81,10 +81,11 @@ not built) strips it, then checks sender and PIN. As upstream's
 The guard is off for FMD Server (`text_answers=False`), where upstream
 applies it too: answers there are data items, so nothing can loop, and a
 `lock` message such as "Please ring me or locate it" must still lock the
-phone. A PIN over FMD Server is ignored, since the account passphrase
-already gave access. Two differences remain for the SMS transport: the
-keyword itself is not searched for command names, and an empty line is
-an error where upstream answers a bare keyword with `help`.
+phone. It is off over SMS too, for the same `lock` messages: no answer
+of Reperio begins with the keyword, so none can come back as a command.
+A PIN over FMD Server is ignored, since the account passphrase
+already gave access. An empty line is an error; the SMS transport makes
+`help` of a bare keyword, as upstream.
 
 Tokenising follows upstream's `splitBySpaceWithQuotes`
 (`commands/StringSplitter.kt`)[^splitter]: split on spaces, double
@@ -116,11 +117,47 @@ one command, [quick fix first](linux-mapping.md#quick-fix-first)), `camera` prod
 `picture` items. Other commands give no answer over the server yet
 (the planned `text` type, [protocol](fmd-server-protocol.md#key-schedule)).
 
+# Over SMS
+
+`device/sms/` ([architecture](architecture.md#sms-transport)); on when
+the user turns it on in the preferences. As upstream's `SmsReceiver.kt`,
+`CommandHandler.kt` and `SmsTransport.kt`[^sms]:
+
+- The SMS is `fmd [<password>] <command> <options>`; the keyword in any
+  case. `fmd` alone, or with an unknown command, is `help`.
+- An allowed number needs no password. Any other number sends the
+  password, gets "Access granted" and needs none for 10 minutes
+  (`TempPhoneNumber.kt`).
+- A stranger gets no answer. Somebody with access is told about bad
+  options, a command this phone cannot run and one that failed.
+
+Decided for Reperio, where it differs:
+
+| Reperio | Why |
+|---|---|
+| The keyword is fixed (`fmd`) | One thing less to forget; it is no secret |
+| Allowed numbers need the country code; a domestic sender without one matches by its end (9 digits or more) | There is no libphonenumber in the GNOME runtime to complete a number |
+| Answers to an allowed number go to the entry, not to the sender text | An answer with the location never goes to a number nobody entered |
+| Every allowed number may run every command | None destroys data; upstream has a permission per command |
+| One password, kept as a salted scrypt hash in `sms.json`; at least 6 printable ASCII characters without space or quote, and no command name | It travels in an SMS and through the parser, which would take a command name for the command |
+| No [help-loop guard](#in-reperio) | `fmd lock Please help, ring me` must lock the phone |
+| The 10 minutes are kept in memory, and their end is not announced | A restart costs one more password; no SMS spent on it |
+| `locate` sends at most the first position and one better one | Each answer costs an SMS ([search](linux-mapping.md#quick-fix-first)) |
+| Answers use only the SMS alphabet and at most 160 characters, except `help`, and never begin with `fmd` | One SMS each; no answer can come back as a command |
+| An SMS runs once and only within a day of being sent | Without a messaging app it stays on the modem and is listed at each start |
+
+Limits: a sender number can be forged. A forger can ring or lock the
+phone or switch things, but the answer goes to the real number. The
+password stays readable in the messaging apps of both phones. Wrong
+passwords are not counted; each guess costs an SMS and shows in the
+phone's messaging app. `gps`, `bluetooth` and `ringermode` without an
+argument, `stats` and `bluetoothscan` do not answer a state yet (#80).
+
 # Transports
 
 | Transport | How | Who may send |
 |---|---|---|
-| SMS | SMS with `fmd ...` | numbers on the allowlist; any number that sends the correct password, which puts it on a temporary allowlist that expires[^sms] |
+| SMS | SMS with `fmd ...` | numbers on the allowlist; any number that sends the correct password, which puts it on a temporary allowlist that expires[^sms] ([in Reperio](#over-sms)) |
 | Notification reply | a messenger's notification with reply action carries command and answer | as SMS, by password |
 | FMD Server | encrypted items, woken by push | whoever knows the account passphrase |
 | In-app | typed into the app, for testing | the user |
@@ -187,7 +224,7 @@ user's API key) with the cell the modem is on
 [^location]: `FmdLocation.kt`.
 [^picture]: `FmdPicture.kt`.
 [^downloader]: `ServerCommandDownloader.kt`: keyword is prepended to the downloaded command.
-[^sms]: `SmsTransport.kt`.
+[^sms]: `SmsTransport.kt`, `receiver/SmsReceiver.kt`, `commands/CommandHandler.kt`, `database/TempPhoneNumber.kt`, fmd-android `39b8e003`.
 [^splitter]: `commands/StringSplitter.kt`, fmd-android `39b8e003`.
 [^parser]: `commands/CommandParser.kt`, fmd-android `39b8e003`.
 [^web]: fmd-server `294e4953`, `web/src/lib/api.ts`, `components/modals/SettingsModal.tsx`, `components/modals/PhotosModal.tsx`.

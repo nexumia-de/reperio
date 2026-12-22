@@ -7,15 +7,21 @@ TIMEOUT_MS = 5000
 
 
 class DBusUnavailable(Exception):
-    """The service is not there, refused, or did not answer."""
+    """The service is not there, refused, or did not answer. `name` is
+    the D-Bus error name, None without an answer."""
+
+    def __init__(self, message="", name=None):
+        super().__init__(message)
+        self.name = name
 
 
 class Bus:
-    """One bus (Gio.BusType.SESSION or SYSTEM), connected on first use."""
+    """One bus (Gio.BusType.SESSION or SYSTEM), connected on first use,
+    or an open `connection`."""
 
-    def __init__(self, bus_type):
+    def __init__(self, bus_type, connection=None):
         self._type = bus_type
-        self._connection = None
+        self._connection = connection
 
     def _get(self):
         if self._connection is None:
@@ -48,14 +54,17 @@ class Bus:
             return False
         return name in reply[0]
 
-    def call(self, name, path, interface, method, args=None):
+    def call(self, name, path, interface, method, args=None,
+             timeout_ms=TIMEOUT_MS):
         """The reply unpacked to Python values (a tuple)."""
         try:
             reply = self._get().call_sync(
                 name, path, interface, method, args, None,
-                Gio.DBusCallFlags.NONE, TIMEOUT_MS, None)
+                Gio.DBusCallFlags.NONE, timeout_ms, None)
         except GLib.Error as error:
-            raise DBusUnavailable(error.message) from None
+            raise DBusUnavailable(
+                error.message,
+                Gio.dbus_error_get_remote_error(error)) from None
         return reply.unpack() if reply is not None else ()
 
     def get_property(self, name, path, interface, prop):

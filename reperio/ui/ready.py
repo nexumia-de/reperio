@@ -13,6 +13,8 @@ from reperio.ui.text import ago, escape, when
 SERVER_PROBLEM = "The server could not be reached"
 NO_AUTOSTART = "This phone stops being findable after a restart"
 AUTOSTART_FAILED = "Could not turn on start at login"
+SMS_NUMBER = "Send “fmd help” to this phone from an allowed number"
+SMS_PASSWORD = "Send “fmd”, your password and “help” to this phone"
 FAILING_LINE = "Commands arrive once the server can be reached again"
 
 
@@ -48,6 +50,8 @@ class ReadyPage(Adw.NavigationPage):
         username = _property("Username", config.username)
         username.set_subtitle_selectable(True)
         lost.add(username)
+        self.sms_row = _property("By SMS", "")
+        lost.add(self.sms_row)
         page.add(lost)
 
         self.commands = CommandsGroup(lambda text: self.emit("toast", text))
@@ -115,8 +119,19 @@ class ReadyPage(Adw.NavigationPage):
             service is not None and bool(service.problem))
         self.autostart_banner.set_revealed(
             service is not None and not self._client.autostart_enabled())
+        self._show_sms()
         self.commands.fill(service)
         self._fill_messages(service)
+
+    def _show_sms(self):
+        config = (self._client.sms_config() if self._client is not None
+                  else None)
+        self.sms_row.set_visible(
+            config is not None and config.usable
+            and self._client.sms_modem_present is not False)
+        if config is not None:
+            self.sms_row.set_subtitle(SMS_NUMBER if config.numbers
+                                      else SMS_PASSWORD)
 
     def _fill_messages(self, service):
         for row in self._message_rows:

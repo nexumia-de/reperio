@@ -59,7 +59,7 @@ done by an agent session with access to the phone, as for the
 | `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`) | `--talk-name=org.gnome.SettingsDaemon.Rfkill` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
 | `nodisturb` | Phosh has no Do Not Disturb mode apart from the feedbackd profile, which `ringermode silent` sets; `ring` overrides it anyway | - | not offered |
 | `flash` | the torch LED (first `/sys/class/leds/*:flash` or `*:torch`, `white:flash` on the phone, max 255) through logind `Session.SetBrightness("leds", <led>, <value>)` like Phosh's torch tile; the session is the user's `Display` (`/org/freedesktop/login1/user/self`), because the Flatpak's process is in no login session. Ten blinks of 0.5 s on and 0.5 s off at full brightness, then the old brightness (`FlashCommand.kt` at fmd-android 39b8e003) | `--system-talk-name=org.freedesktop.login1` | built; checked on the phone 2026-12-16 (ten blinks from the Flatpak, brightness 0 again afterwards) |
-| `stats`, `bluetoothscan`, `help` | NetworkManager (addresses, Wi-Fi scan), BlueZ discovery, the command list; they answer only text, which FMD Server cannot carry yet ([commands](fmd-commands.md#over-fmd-server)) | system bus: NetworkManager, BlueZ | later, with the SMS transport |
+| `stats`, `bluetoothscan`, `help` | NetworkManager (addresses, Wi-Fi scan), BlueZ discovery, the command list; they answer only text, which FMD Server cannot carry yet ([commands](fmd-commands.md#over-fmd-server)) | system bus: NetworkManager, BlueZ | later, over SMS (#80); `help` is built for SMS |
 | `camera` | camera portal or libcamera through PipeWire | camera portal asks the user | hard without a person tapping "allow"; later |
 | `delete` | see below | - | not planned |
 
@@ -205,11 +205,27 @@ The device client must run from login without a window.
 # SMS transport
 
 ModemManager delivers and sends SMS over the system bus
-(`org.freedesktop.ModemManager1`, Messaging interface). Reperio would
-only react to texts that start with the keyword and must not delete
-others. Access rules as in FMD: allowlist and password with a
-temporary allowlist ([commands](fmd-commands.md#transports)). Built
-early, right after the server route ([roadmap](roadmap.md)).
+(`org.freedesktop.ModemManager1`, Messaging interface). Built (#70):
+`reperio/platform/sms_modem.py` (modems, signals, sending) and
+`sms_reader.py` (one received SMS); what happens with the text is in
+[commands](fmd-commands.md#over-sms). Tested against a fake
+ModemManager on a private bus (`tests/fake_modem_manager.py`), which
+says nothing about Chatty's speed, polkit or the real modem; the check
+on the phone is #78.
+
+- A modem counts when it has the Messaging interface, which comes only
+  after the SIM is unlocked; it is followed through the object manager
+  (`GetManagedObjects`, `InterfacesAdded`, `InterfacesRemoved`), and
+  ModemManager itself through the owner of its name.
+- Only an SMS of `PduType` deliver (1, CDMA 32) in state `received` (3)
+  counts, `receiving` (2) is followed (`ModemManager-enums.h` 1.23.4).
+  `Timestamp` is ISO 8601 with a zone.
+- Sending is `Messaging.Create` with `number` and `text`, then
+  `Sms.Send`, on the modem the command came in on. ModemManager splits
+  a long text itself. The SMS object that was sent stays with
+  ModemManager until it restarts, because Reperio never calls `Delete`.
+- The journal has the time from `Added` to the answer of `GetAll`, or
+  that the SMS was gone or deleted first; never number or text.
 
 Checked on the phone 2026-12-16, read-only (ModemManager 1.25.95 git
 snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
@@ -237,16 +253,16 @@ snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
   `receiving` (multipart) watch its `PropertiesChanged` until
   `received`. Chatty first does a `List` call and builds proxies
   before it deletes, so a direct `GetAll` should normally come first.
-  **Not measured**: there is no SMS reader yet. The first SMS through
-  Reperio's reader on the phone measures it (#70).
+  **Not measured**: the first SMS through Reperio's reader on the
+  phone does it (#78).
 - When Chatty is not running, received SMS stay in the modem; Reperio
-  lists them at start. Reperio never calls `Delete`, so it needs no
-  polkit action.
+  lists them at start. Reading needs no polkit action; sending an
+  answer does (**unverified** from the Flatpak, #78).
 - **Inference:** mmsd-tng, which also listens, only takes WAP push SMS
   (MMS notifications), not text messages.
 - Flatpak: `--system-talk-name=org.freedesktop.ModemManager1` (talk
   covers method calls and the name's signals); **unverified** from
-  inside the sandbox, checked with the reader (#70).
+  inside the sandbox (#78).
 
 # Secrets after boot
 
