@@ -1,7 +1,6 @@
-"""One position fix for `locate`, asked from the worker thread the
-device loop runs in. phosh_toolkit.location (the XDG location portal,
-GeoClue behind it) lives on the GLib main loop, so the fix is started
-and stopped there and the worker waits for it.
+"""Position fixes for `locate`, asked from a worker thread.
+phosh_toolkit.location (the XDG location portal, GeoClue behind it)
+lives on the GLib main loop, so a search is started and stopped there.
 
 Without a window there is no parent for the portal's permission dialog:
 the portal then shows it on its own, and once the user allowed the
@@ -13,7 +12,8 @@ import time
 
 from gi.repository import GLib
 
-# Wait at most this long for a fix; GeoClue needs a while for GNSS.
+# locate() waits at most this long for a fix; GeoClue needs a while for
+# GNSS.
 TIMEOUT = 90
 # A fix this good ends the wait early.
 GOOD_ENOUGH_M = 30
@@ -41,8 +41,9 @@ class Fix:
 
 
 class PortalLocator:
-    """`locate(timeout)` blocks and answers the best Fix found within
-    `timeout` seconds, or None. `last` is the newest fix of any call."""
+    """`start()` begins a search that reports each better fix, `locate()`
+    waits for the best one. Searches can run side by side. `last` is the
+    newest fix any of them reported."""
 
     def __init__(self, new_location=None, idle_add=GLib.idle_add):
         self._new_location = new_location or _windowless_location
@@ -50,45 +51,59 @@ class PortalLocator:
         self.last = None
         self.error = ""
 
-    def locate(self, timeout=TIMEOUT, good_enough_m=GOOD_ENOUGH_M,
-               done=None):
-        """`done` (threading.Event) ends this call early when the caller
-        sets it; a good enough fix or a failure sets it too."""
-        done = done or threading.Event()
+    def start(self, on_fix, on_failed):
+        """Search until the returned function is called. `on_fix(Fix)`
+        gets the first fix and then each one more accurate than all
+        before, `on_failed(message)` a refusal; both are called on the
+        main loop and must not block."""
         best = []
-        failure = []
         holder = {}
 
         def changed(_loc, latitude, longitude, accuracy):
+            if best and accuracy >= best[0].accuracy:
+                return
             fix = Fix(latitude, longitude, accuracy, int(time.time() * 1000))
-            if not best or accuracy < best[0].accuracy:
-                best[:] = [fix]
-            if accuracy <= good_enough_m:
-                done.set()
+            best[:] = [fix]
+            self.last = fix
+            on_fix(fix)
 
-        def failed(_loc, message):
-            failure.append(message)
-            done.set()
-
-        def start():
+        def begin():
             location = self._new_location()
             location.connect("changed", changed)
-            location.connect("failed", failed)
+            location.connect("failed", lambda _loc, text: on_failed(text))
             holder["location"] = location
             location.start(None)
             return False
 
-        def stop():
+        def end():
             location = holder.get("location")
             if location is not None:
                 location.stop()
             return False
 
-        self._idle_add(start)
+        self._idle_add(begin)
+        return lambda: self._idle_add(end)
+
+    def locate(self, timeout=TIMEOUT, good_enough_m=GOOD_ENOUGH_M,
+               done=None):
+        """Blocks; the best Fix found within `timeout` seconds, or None.
+        `done` (threading.Event) ends this call early when the caller
+        sets it; a good enough fix or a failure sets it too."""
+        done = done or threading.Event()
+        best = []
+        failure = []
+
+        def found(fix):
+            best[:] = [fix]
+            if fix.accuracy <= good_enough_m:
+                done.set()
+
+        def failed(message):
+            failure.append(message)
+            done.set()
+
+        stop = self.start(found, failed)
         done.wait(timeout)
-        self._idle_add(stop)
+        stop()
         self.error = failure[0] if failure and not best else ""
-        if best:
-            self.last = best[0]
-            return best[0]
-        return None
+        return best[0] if best else None

@@ -51,9 +51,11 @@ class Service:
         self._thread.start()
 
     def stop(self):
-        """Stops polling; a cycle in progress ends on its own (the
-        thread is a daemon, nothing waits for it)."""
+        """Stops polling and the commands' background work; a cycle in
+        progress ends on its own (the thread is a daemon, nothing waits
+        for it)."""
         self._stop.set()
+        self.loop.stop()
 
     def check_now(self):
         """One check outside the schedule (blocks: call from a worker)."""

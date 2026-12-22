@@ -95,6 +95,18 @@ def test_locator_answers_the_best_after_the_timeout():
     assert locator.locate(timeout=0.01).accuracy == 500.0
 
 
+def test_locator_start_reports_only_better_fixes_until_stopped():
+    location = FakeLocation([(1.0, 2.0, 500.0), (1.1, 2.1, 900.0),
+                             (1.2, 2.2, 500.0), (1.3, 2.3, 40.0)])
+    locator = PortalLocator(lambda: location, idle_add=_now)
+    fixes = []
+    stop = locator.start(fixes.append, None)
+    assert [f.accuracy for f in fixes] == [500.0, 40.0]
+    assert locator.last is fixes[-1] and not location.stopped
+    stop()
+    assert location.stopped
+
+
 def test_locator_failure():
     location = FakeLocation([], failure="refused")
     locator = PortalLocator(lambda: location, idle_add=_now)

@@ -63,6 +63,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
 | `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
+| `device/follow_ups.py` | runs what a command still does after its `run()` returned, beside the cycle |
 | `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
@@ -87,7 +88,8 @@ As built (`device/commands/__init__.py`): a command is any object with
 `available()` answering `(True, "")` or `(False, reason)`, cheap and
 not blocking, and `run(args)` answering a list of `items.Location` or
 `items.Picture` (or nothing); `args` is the tuple of
-`device/parser.py`. `Registry.register(name, command)` takes only names
+`device/parser.py`. An answer that takes longer is a `FollowUp` in that
+list ([below](#answers-after-the-cycle)). `Registry.register(name, command)` takes only names
 the parser knows, `status()` gives the main page its list.
 `device/commands/defaults.py` registers `locate`, `ring`, `lock`,
 `flash`, `ringermode`, `gps` and `bluetooth` (the last two through
@@ -142,6 +144,25 @@ Failures:
   (`GET /messages`), keeps the last 20 for the main page and deletes
   them on the server, as FMD Android does. An answer whose upload
   failed is lost; the controller repeats the command.
+
+## Answers after the cycle
+
+`locate` searches for minutes ([why](linux-mapping.md#quick-fix-first)).
+Its `run()` answers a `FollowUp` (`device/commands/__init__.py`) at once,
+and `device/follow_ups.py` runs that in a daemon thread of its own, so
+the cycle ends and a `ring` sent meanwhile is not held up.
+
+- `post(answer)` uploads one answer under `Loop.lock` and says whether
+  it worked. The follow-up decides whether to try again.
+- One follow-up per command name: the same command again replaces the
+  running one, whose later answers are dropped.
+- `Service.stop()` calls `Loop.stop()`, which ends them all. A post that
+  waits for the lock during a logout checks this once it has the lock
+  and uploads nothing.
+- `Locked`, `Forbidden` and `NotLoggedIn` end the follow-up, so that it
+  never adds failed logins to a locked account.
+- Follow-ups live in memory only. When the app ends, the search is gone;
+  what was posted stays.
 
 Logs hold item ids, the names of FMD's commands, the reason a command
 is unavailable and exception types. A command text that does not parse

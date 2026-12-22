@@ -87,7 +87,8 @@ bad options raise errors; the device loop deletes such commands
 The encrypted command item holds the command **without the keyword**:
 `locate gps`, `ring`, `lock Please call ...`. FMD Android puts its
 keyword in front before parsing[^downloader]. Answers are not text but
-data items: `locate` produces `location` items, `camera` produces
+data items: `locate` produces `location` items (in Reperio several for
+one command, [quick fix first](linux-mapping.md#quick-fix-first)), `camera` produces
 `picture` items. Other commands give no answer over the server yet
 (the planned `text` type, [protocol](fmd-server-protocol.md#key-schedule)).
 
