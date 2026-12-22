@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from reperio.device import parser
 from reperio.device.commands import FollowUp, Registry
 from reperio.device.commands.locate import Locate
 from reperio.device.sms import replies
@@ -137,10 +138,15 @@ def test_help_names_what_works_here(tmp_path):
     assert phone.texts() == ["Commands:\nfmd ring [long]\nfmd lock"] * 2
 
 
-def test_help_text_coming_back_is_dropped(tmp_path):
-    phone = Phone(tmp_path, ring=Command())
-    phone.sms("fmd " + replies.help_text(["locate", "ring", "lock"]))
-    assert phone.sent == []
+@pytest.mark.parametrize("text, number", [
+    ("fmd lock Please help, ring me or locate it", ALLOWED),
+    (f"fmd {SECRET} lock Please help, ring me", STRANGER)])
+def test_a_lock_message_may_name_commands(tmp_path, text, number):
+    lock = Command()
+    phone = Phone(tmp_path, lock=lock)
+    phone.sms(text, number)
+    assert lock.ran == [(text.partition("lock ")[2],)]
+    assert phone.sent[-1] == (number, replies.done("lock", lock.ran[0]))
 
 
 def test_unsupported_unavailable_and_failing(tmp_path, caplog):
@@ -158,6 +164,8 @@ def test_every_answer_is_cheap_and_cannot_be_a_command():
     texts = [replies.GRANTED, replies.BAD_OPTIONS, replies.NO_POSITION,
              replies.NO_LAST_POSITION, replies.unavailable("bluetoothscan"),
              replies.failed("ringermode"), replies.help_text([])]
+    # Longer than one SMS, but no command either.
+    assert command_line(replies.help_text(parser.NAMES)) is None
     for name, args in (("ring", ()), ("lock", ()), ("lock", ("Hi",)),
                        ("flash", ()), ("gps", ()), ("gps", ("on",)),
                        ("bluetooth", ()), ("bluetooth", ("off",)),

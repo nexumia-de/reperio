@@ -92,10 +92,10 @@ class SmsTransport:
         password = (words[0] if words
                     and words[0].lower() not in parser.NAMES else None)
         try:
-            command = parser.parse(line)
-        except parser.HelpLoop:
-            log.warning("dropping an SMS that names too many commands")
-            return
+            # No help-loop guard: no answer begins with the keyword
+            # (replies.py), so none comes back as a command, and "lock
+            # Please help, ring me" must lock the phone.
+            command = parser.parse(line, text_answers=False)
         except parser.ParseError:
             command = None
         grant = self._access.check(sms.number, password)

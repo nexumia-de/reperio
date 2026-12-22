@@ -81,7 +81,9 @@ no keyword: over FMD Server there is none, and the
 The guard is off for FMD Server (`text_answers=False`), where upstream
 applies it too: answers there are data items, so nothing can loop, and a
 `lock` message such as "Please ring me or locate it" must still lock the
-phone. A PIN over FMD Server is ignored, since the account passphrase
+phone. It is off over SMS too, for the same `lock` messages: no answer
+of Reperio begins with the keyword, so none can come back as a command.
+A PIN over FMD Server is ignored, since the account passphrase
 already gave access. An empty line is an error; the SMS transport makes
 `help` of a bare keyword, as upstream.
 
@@ -137,7 +139,8 @@ Decided for Reperio, where it differs:
 | Allowed numbers need the country code; a domestic sender without one matches by its end (9 digits or more) | There is no libphonenumber in the GNOME runtime to complete a number |
 | Answers to an allowed number go to the entry, not to the sender text | An answer with the location never goes to a number nobody entered |
 | Every allowed number may run every command | None destroys data; upstream has a permission per command |
-| One password, kept as a salted scrypt hash in `sms.json`; at least 6 printable ASCII characters without space, quote or a command name | It travels in an SMS and through the parser; a command name in it could trigger the help-loop guard |
+| One password, kept as a salted scrypt hash in `sms.json`; at least 6 printable ASCII characters without space or quote, and no command name | It travels in an SMS and through the parser, which would take a command name for the command |
+| No [help-loop guard](#in-reperio) | `fmd lock Please help, ring me` must lock the phone |
 | The 10 minutes are kept in memory, and their end is not announced | A restart costs one more password; no SMS spent on it |
 | `locate` sends at most the first position and one better one | Each answer costs an SMS ([search](linux-mapping.md#quick-fix-first)) |
 | Answers use only the SMS alphabet and at most 160 characters, except `help`, and never begin with `fmd` | One SMS each; no answer can come back as a command |

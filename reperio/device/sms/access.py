@@ -71,10 +71,9 @@ def password_problem(password):
                 "without spaces and quotes")
     if len(password) < MIN_PASSWORD:
         return f"Use at least {MIN_PASSWORD} characters"
-    # The parser would take it for the command, or count it as one when
-    # it looks for its own help text (parser.HelpLoop).
-    if any(name in password.lower() for name in parser.NAMES):
-        return "Leave out command names such as “ring” or “lock”"
+    # The parser would take it for the command.
+    if password.lower() in parser.NAMES:
+        return "This is the name of a command, use another password"
     return ""
 
 

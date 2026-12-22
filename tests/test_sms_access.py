@@ -93,14 +93,15 @@ def test_password_hash():
 
 
 @pytest.mark.parametrize("password", [
-    "", "short", "two words", 'quo"te1', "Schlüssel", "spring24",
-    "PadLock99", "tab\tbed"])
+    "", "short", "two words", 'quo"te1', "Schlüssel", "locate",
+    "Bluetooth", "tab\tbed"])
 def test_passwords_that_cannot_be_sent_are_refused(password):
     assert password_problem(password)
 
 
 def test_good_password():
-    assert password_problem(SECRET) == ""
+    for password in (SECRET, "spring24", "PadLock99"):
+        assert password_problem(password) == ""
     assert access.MIN_PASSWORD == 6
 
 
