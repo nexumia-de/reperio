@@ -174,11 +174,12 @@ the push URL.
 
 After a reboot the device client starts only with the user session,
 after the login at the greeter, and PAM has unlocked the login keyring
-by then; the lock screen does not lock it again. The Secret portal never
-prompts: with a locked login keyring the lookup fails, and the service
-currently ends (#69;
-[secrets after boot](linux-mapping.md#secrets-after-boot)). Logs and problem reports never contain keys,
-tokens, coordinates or command arguments.
+by then; the lock screen does not lock it again. With a locked login
+keyring the lookup opens gnome-keyring's password prompt and waits; when
+the prompt is dismissed, the service currently ends without a word (#69;
+[secrets after boot](linux-mapping.md#secrets-after-boot)). Logs and
+problem reports never contain keys, tokens, coordinates or command
+arguments.
 
 As built (`fmd/account.py`, `fmd/keys.py`):
 
@@ -186,12 +187,13 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   `de.nexumia.Reperio`, each 32 bytes as Base64. Server address and
   username are not secrets and are not kept there; the caller passes
   them in. A missing or damaged entry reads as "not logged in"
-  (`NotLoggedIn`), which is also what a locked keyring looks like:
+  (`NotLoggedIn`), which is also what a keyring left locked looks like:
   `phosh_toolkit.keyring` answers `None` for both.
-- Without a Secret Service or Secret portal the toolkit keeps secrets in memory for the
-  session, so the phone stops being findable at the next start until
-  the user enters the passphrase again. The setup page has to say so
-  (nexumia-de/phosh-toolkit#97 lets an app ask the keyring).
+- Without a Secret Service or Secret portal the toolkit keeps secrets
+  in memory for the session, so the phone stops being findable at the
+  next start until the user enters the passphrase again. The setup page
+  has to say so (nexumia-de/phosh-toolkit#97 lets an app ask the
+  keyring).
 - `Account.call(request, *args)` is the only way to an authenticated
   call: it adds the token and, on 401, logs in again with `K_pwk` and
   repeats the call once. A token that was fetched for this very call is

@@ -1,6 +1,6 @@
 """The two long-term keys of the account, K_master and K_pwk
-(docs/fmd-server-protocol.md, "What a client keeps"), in the Secret
-Service. The keyring is phosh_toolkit.keyring.Keyring by default;
+(docs/fmd-server-protocol.md, "What a client keeps"), in the keyring
+(docs/architecture.md, "Secrets"): phosh_toolkit.keyring.Keyring by default;
 anything with the same store(), lookup() and clear() works (tests).
 Nothing here logs, and no error carries a key. No GTK."""
 import base64

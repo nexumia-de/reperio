@@ -24,6 +24,8 @@ sources:
     resource: https://gitlab.gnome.org/GNOME/libsecret/-/blob/0.21.7/libsecret/secret-backend.c
   - id: gkr-portal
     resource: https://gitlab.gnome.org/GNOME/gnome-keyring/-/blob/51.1/daemon/dbus/gkd-secret-portal.c
+  - id: xdp-secret
+    resource: https://github.com/flatpak/xdg-desktop-portal/blob/1.21.1/src/secret.c
   - id: phosh-portals
     resource: https://gitlab.gnome.org/World/Phosh/phosh/-/blob/v0.58.0/data/phosh-portals.conf
   - id: phone
@@ -267,11 +269,19 @@ on the phone):
   (`org.freedesktop.impl.portal.Secret=gnome-keyring`)[^phosh-portals].
   gnome-keyring 51.1 installs `gnome-keyring.portal` (Alpine's package
   as built). gnome-keyring keeps one random key per app id in the
-  **login** collection.
-- **No prompt, ever.** When the login collection is locked, the
-  portal tries to unlock it with an empty password, and if that fails,
-  it returns an error[^gkr-portal]. libsecret then fails the lookup.
-  `phosh_toolkit.keyring` logs it and answers `None`.
+  user's default collection, on the phone **login** (above).
+- **A locked keyring prompts.** When that collection is locked, the
+  portal unlocks it with a credential without a value, which
+  gnome-keyring's PKCS #11 layer turns into its password
+  prompt[^gkr-portal]. The lookup waits for the answer; neither
+  xdg-desktop-portal[^xdp-secret] nor libsecret sets a time limit. With
+  the right password it succeeds. When the prompt is dismissed, the portal
+  returns an error, libsecret fails the lookup, and
+  `phosh_toolkit.keyring` logs it and answers `None`. The next lookup
+  prompts again. Reproduced 2026-12-22 on a desktop bus with
+  gnome-keyring 46.1 and a stand-in for the prompter (locked: "Unlock
+  Login Keyring"; unlocked: no prompt); how Phosh shows it was not
+  looked at.
 - **Without the Secret portal**, libsecret would talk to
   `org.freedesktop.secrets`. The sandbox blocks that, so the toolkit
   would keep the keys in memory only, and they would be lost at the
@@ -279,14 +289,19 @@ on the phone):
 
 **What the client relies on:** the login keyring is unlocked at the
 first login, before autostart (PAM, the journal above), and the Secret
-portal reads from it without a prompt. Together these facts give the
-whole chain. Nothing in it waits for a person. It fails in one case
-only: when the login keyring's password is not the login password (or
-the Secret portal is missing). Then the keyring stays locked after
-login, the lookup fails without a prompt, `Client.read_config` sees no
-keys, and the `--service` process ends without a word. The phone stays
-unfindable until the user opens Reperio. #69 makes the client wait
-for the keyring and say so, instead of ending.
+portal then reads from it without a prompt. Nothing in this chain
+waits for a person. It breaks in two cases:
+
+- The login keyring's password is not the login password. The keyring
+  stays locked after login, and the `--service` start opens the
+  keyring's prompt. The client starts once the password is entered.
+  When the prompt is dismissed, `Client.read_config` sees no keys and
+  the process ends without a word; the phone stays unfindable until
+  the user opens Reperio. #69 makes the client say so instead of
+  ending. It must not look the keys up again on a timer: each lookup
+  would prompt again.
+- The Secret portal is missing: the keys were never saved (above), and
+  the process ends the same way.
 
 Not run end to end: Reperio had no account on the phone when it was
 checked. The first reboot with an account set up confirms the chain in
@@ -327,7 +342,8 @@ desktop too.
 [^toolkit-location]: `phosh_toolkit.location`: portal session with a parent window.
 [^chatty]: `mm_account_add_sms`, `parse_sms` and `sms_state_changed_cb` in Chatty's `chatty-mm-account.c` at v0.8.9.
 [^libsecret]: `backend_get_impl_type` in libsecret 0.21.7 `secret-backend.c`; `_secret_file_backend_check_portal_version` and the `keyrings/default.keyring` path in `secret-file-backend.c`.
-[^gkr-portal]: `ensure_collection` and `unlock_collection` (a transient credential with an empty value) in gnome-keyring 51.1 `daemon/dbus/gkd-secret-portal.c`; `daemon/meson.build` installs `gnome-keyring.portal`.
+[^gkr-portal]: gnome-keyring 51.1: `ensure_collection` and `unlock_collection` (a transient credential with a null value) in `daemon/dbus/gkd-secret-portal.c`; `auth_C_CreateObject` in `pkcs11/wrap-layer/gkm-wrap-layer.c` and `gkm_wrap_prompt_for_credential` in `gkm-wrap-prompt.c` (a null value asks the user); the test `portal-retrieve-secret-locked` in `daemon/dbus/test-dbus-portal.c` expects the prompt; `daemon/meson.build` installs `gnome-keyring.portal`.
+[^xdp-secret]: `src/secret.c` in xdg-desktop-portal 1.21.1 (the phone has 1.22.1): the backend call has the timeout `G_MAXINT`.
 [^phosh-portals]: `data/phosh-portals.conf` in Phosh v0.58.0.
 [^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
 [^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
