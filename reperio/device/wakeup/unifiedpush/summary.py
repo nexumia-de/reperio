@@ -11,6 +11,9 @@ from reperio.device.wakeup.unifiedpush import distributor
 
 AT_ONCE = "Commands arrive at once"
 POLLING = f"Commands arrive within {INTERVAL // 60} minutes"
+# "may": whether a push can wake the phone is not measured
+# (docs/linux-mapping.md, "Suspend").
+ASLEEP = "While the phone sleeps, commands may not arrive until it wakes up"
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,11 @@ class PushSummary:
         """One line for the log."""
         parts = [self.service, self.server, self.registration]
         return " · ".join(p for p in parts if p)
+
+
+def with_sleep(effect):
+    """`effect` and what to expect while the phone sleeps."""
+    return f"{effect}{' ' if effect.endswith('…') else '. '}{ASLEEP}"
 
 
 def describe(choice_off, name, running, looked, endpoint, refused, dropped,

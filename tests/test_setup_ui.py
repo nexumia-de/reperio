@@ -60,6 +60,9 @@ class FakeService:
     def wake(self):
         pass
 
+    def resumed(self, slept):
+        pass
+
 
 class FakePush:
     def __init__(self, bus, service_name, upload, wake, store, notify=None):
@@ -111,6 +114,21 @@ class FakeSms:
         self.configs.append(config)
 
 
+class FakeSleep:
+    made = []
+
+    def __init__(self, resumed):
+        self.resumed = resumed
+        self.running = None
+        self.made.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+
 @pytest.fixture
 def app():
     Adw.init()
@@ -120,6 +138,7 @@ def app():
 def test_flow(tmp_path, monkeypatch, app):
     keys = KeyStore(Keyring())
     calls = []
+    FakeSleep.made.clear()
 
     def fake_connect(server, username, passphrase, create, token):
         calls.append((server, username, create, token))
@@ -132,7 +151,7 @@ def test_flow(tmp_path, monkeypatch, app):
                     service_cls=FakeService, home=tmp_path,
                     bus=object(), push_cls=FakePush,
                     sms_store=sms_config.store(tmp_path / "sms.json"),
-                    sms_cls=FakeSms)
+                    sms_cls=FakeSms, sleep_cls=FakeSleep)
     win = window_module.Window(None, store=store, keys=keys, client=client)
     nav = win._nav
     wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
@@ -155,6 +174,8 @@ def test_flow(tmp_path, monkeypatch, app):
     assert store.load().username == "alice"
 
     assert client.service.started
+    asleep, = FakeSleep.made
+    assert asleep.running and asleep.resumed == client.service.resumed
     assert (tmp_path / ".config" / "autostart").is_dir()
 
     push = client.push
@@ -177,7 +198,9 @@ def test_flow(tmp_path, monkeypatch, app):
     row = prefs.push_row
     assert row.get_visible() and row.get_selected() == 0
     assert row.get_subtitle() in (None, "")
-    assert prefs.instant.get_description() == "Commands arrive at once"
+    assert prefs.instant.get_description() == (
+        "Commands arrive at once. While the phone sleeps, commands may not "
+        "arrive until it wakes up")
     assert row.get_model().get_string(1) == "KUnifiedPush"
     row.set_selected(2)
     assert push.chosen == ["off"]
@@ -196,7 +219,7 @@ def test_flow(tmp_path, monkeypatch, app):
 
     service = client.service
     win.sign_out()
-    assert not sms.running
+    assert not sms.running and not asleep.running
     assert sms_config.load(
         sms_config.store(tmp_path / "sms.json")).usable
     assert isinstance(nav.get_visible_page(), WelcomePage)

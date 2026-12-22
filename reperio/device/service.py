@@ -10,12 +10,18 @@ import time
 from reperio.device.loop import Loop
 from reperio.device.wakeup import CheckFailed
 from reperio.device.wakeup.poll import INTERVAL, Poller
+from reperio.device.wakeup.resume import catch_up
 from reperio.fmd.errors import ApiError
 
 log = logging.getLogger(__name__)
 
 # Server message codes (FMD Server user/messages.go at 294e4953).
 MESSAGE_ACCOUNT_LOCKED = 2
+
+
+def _boottime():
+    # Goes on during suspend, unlike time.monotonic().
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
 class Service:
@@ -32,6 +38,8 @@ class Service:
         self._waking = threading.Lock()
         self._wake_running = False
         self._wake_again = False
+        self._catching_up = threading.Event()  # set: that run is over
+        self._refused_until = 0.0  # boot time
         # Called after each good check (the push URL retries its upload).
         self.after_check = None
         self.last_contact = None   # unix seconds of the last good check
@@ -55,6 +63,8 @@ class Service:
         progress ends on its own (the thread is a daemon, nothing waits
         for it)."""
         self._stop.set()
+        with self._waking:
+            self._catching_up.set()
         self.loop.stop()
 
     def check_now(self):
@@ -88,12 +98,42 @@ class Service:
                     return
                 self._wake_again = False
 
+    def resumed(self, slept):
+        """The phone is awake again after `slept` seconds of suspend:
+        checks in a thread of its own, about a minute long until one
+        works. Another suspend meanwhile starts this anew. While the
+        server refuses the login there is no check: a phone that wakes
+        often would keep the account locked."""
+        with self._waking:
+            if self._stop.is_set() or _boottime() < self._refused_until:
+                return
+            self._catching_up.set()
+            stop = self._catching_up = threading.Event()
+        threading.Thread(target=self._catch_up, args=(slept, stop),
+                         name="reperio-resume", daemon=True).start()
+
+    def _catch_up(self, slept, stop):
+        # These lines are what the measurement on the phone reads
+        # (docs/linux-mapping.md, "Measuring on the phone").
+        log.info("awake after %.0f s of suspend: checking for commands",
+                 slept)
+        awake = time.monotonic()
+        tries = catch_up(self._check, stop)
+        if tries:
+            log.info("server reached %.1f s after waking (try %d)",
+                     time.monotonic() - awake, tries)
+        elif not stop.is_set():
+            log.info("no check worked after waking: the regular checks "
+                     "go on")
+
     # One check
 
     def _check(self):
         try:
             self.loop.check_now()
-        except CheckFailed:
+        except CheckFailed as failed:
+            if failed.retry_after:
+                self._refused_until = _boottime() + failed.retry_after
             self.problem = "The server could not be reached."
             self._notify()
             raise

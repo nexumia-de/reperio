@@ -18,7 +18,8 @@ finish-args:
   - --socket=pulseaudio
   - --talk-name=org.gnome.ScreenSaver
   - --system-talk-name=org.freedesktop.UPower
-  # flash: the torch LED through logind's Session.SetBrightness.
+  # flash: the torch LED through logind's Session.SetBrightness; its
+  # PrepareForSleep signal tells when the phone woke from suspend.
   - --system-talk-name=org.freedesktop.login1
   # Commands by SMS: ModemManager, which receives and sends them
   # (reperio/platform/sms_modem.py).

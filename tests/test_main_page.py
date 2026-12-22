@@ -22,7 +22,8 @@ except (ImportError, ValueError) as error:
     pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
 
 from reperio.device.commands import Registry  # noqa: E402
-from reperio.device.wakeup.unifiedpush.summary import POLLING  # noqa: E402
+from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
+    POLLING, with_sleep)
 from reperio.setup import appearance  # noqa: E402
 from reperio.setup.config import AccountConfig  # noqa: E402
 from reperio.setup.sms_config import SmsConfig  # noqa: E402
@@ -174,7 +175,7 @@ def test_messages_only_when_there_are_any(client):
 def test_preferences_without_push(client, tmp_path):
     dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"),
                                client)
-    assert dialog.instant.get_description() == POLLING
+    assert dialog.instant.get_description() == with_sleep(POLLING)
     assert not dialog.push_row.get_visible()
     assert dialog._autostart.get_subtitle() == "Yes"
     signed_out = []
