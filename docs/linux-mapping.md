@@ -4,7 +4,7 @@ title: FMD features on Phosh and Linux
 description: For each FMD command and for wake-up, background running, SMS, secrets after boot and Argon2id - the Linux or Phosh mechanism that could provide it, the sandbox permission it needs and what was checked on the phone.
 tags: [linux, phosh, flatpak, commands, push, background]
 status: draft
-generated: { by: claude-code/2.1.345, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/2.1.345, at: 2026-12-22T12:00:00Z }
 sources:
   - id: push
     resource: https://gitlab.com/fmd-foss/website/-/blob/161a7ff8c620711c2aef8eff4e270603a9a6e31a/docs/02-fmd-android/15-push.md
@@ -20,6 +20,14 @@ sources:
     resource: https://unifiedpush.org/developers/sandbox_linux/
   - id: fmd-up
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/services/UnifiedPushService.kt
+  - id: libsecret
+    resource: https://gitlab.gnome.org/GNOME/libsecret/-/blob/0.21.7/libsecret/secret-backend.c
+  - id: gkr-portal
+    resource: https://gitlab.gnome.org/GNOME/gnome-keyring/-/blob/51.1/daemon/dbus/gkd-secret-portal.c
+  - id: xdp-secret
+    resource: https://github.com/flatpak/xdg-desktop-portal/blob/1.21.1/src/secret.c
+  - id: phosh-portals
+    resource: https://gitlab.gnome.org/World/Phosh/phosh/-/blob/v0.58.0/data/phosh-portals.conf
   - id: phone
     resource: "on the phone 2026-12-16, read-only: busctl introspect, /usr/share/dbus-1/system.d/org.freedesktop.ModemManager1.conf, /usr/share/polkit-1/, /usr/lib/pam.d/, /etc/phrog/greetd-config.toml, journalctl -b"
 ---
@@ -142,13 +150,15 @@ login and the registration state, e.g. "Refused (ACTION_REQUIRED)"
 ## Suspend
 
 A phone in suspend holds no connection and runs no timer. On the
-owner's Fairphone 6 idle suspend is off (2026-12-16), so polling every
-5 minutes reaches it whenever it has a network. Android wakes
-for push through the modem; whether the Fairphone under postmarketOS
-suspends at all, and whether network traffic wakes it, is **not
-known** here. This decides how useful options A to C are and must be
-measured first. An SMS wakes the modem and through it the phone, which
-makes the SMS transport the most reliable channel for a sleeping phone.
+owner's Fairphone 6 idle suspend is off (2026-12-16), so the phone does
+not suspend by itself, and polling every 5 minutes and push reach it
+whenever it has a network. **What the client relies on:** an awake
+phone. It does not rely on network traffic waking a suspended phone.
+Android wakes for push through the modem. Whether Wi-Fi or mobile data
+wake the Fairphone under postmarketOS is not known. This needs a
+measurement once suspend is on (#71, roadmap goal 3). An SMS wakes the
+modem and through it the phone, which makes the SMS transport (#70)
+the most reliable channel for a sleeping phone.
 
 # Background running
 
@@ -203,8 +213,9 @@ snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
   `UnknownObject` as "already gone", and for an SMS still in state
   `receiving` (multipart) watch its `PropertiesChanged` until
   `received`. Chatty first does a `List` call and builds proxies
-  before it deletes, so a direct `GetAll` should normally come first;
-  **not measured**, needs a test SMS from the owner.
+  before it deletes, so a direct `GetAll` should normally come first.
+  **Not measured**: there is no SMS reader yet. The first SMS through
+  Reperio's reader on the phone measures it (#70).
 - When Chatty is not running, received SMS stay in the modem; Reperio
   lists them at start. Reperio never calls `Delete`, so it needs no
   polkit action.
@@ -212,11 +223,11 @@ snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
   (MMS notifications), not text messages.
 - Flatpak: `--system-talk-name=org.freedesktop.ModemManager1` (talk
   covers method calls and the name's signals); **unverified** from
-  inside the sandbox.
+  inside the sandbox, checked with the reader (#70).
 
 # Secrets after boot
 
-`K_master` and `K_pwk` are in the Secret Service
+`K_master` and `K_pwk` are kept through libsecret
 ([architecture](architecture.md#secrets)). Checked on the phone
 2026-12-16, read-only, from the configuration and the journal of the
 current boot (no reboot)[^phone]:
@@ -244,24 +255,59 @@ current boot (no reboot)[^phone]:
   shows `gkr-pam: unlocked login keyring` from the Phosh process at
   each unlock. **Inference:** locking the screen does not lock the
   keyring; the unlock only repeats it.
-- Condition: this works only while the login password is also the
-  login keyring's password. If they differ, the keyring stays locked
-  after login and the first read opens gnome-keyring's prompt in
-  Phosh. The device client then has to wait and retry instead of
-  failing or prompting in a loop.
 
-**Needs owner: reboot test.** Reperio had no autostart entry on the
-phone (no device account set up), so the whole chain was not run:
+Inside the Flatpak, read from the sources on 2026-12-22 (not looked at
+on the phone):
 
-1. Set up an account in Reperio, so that
-   `~/.config/autostart/de.nexumia.Reperio.desktop` exists.
-2. Reboot the phone and log in at the greeter as usual; do not open
-   Reperio.
-3. Check that no keyring prompt appeared and that the web interface
-   shows the phone as seen within a few minutes (or Reperio's window,
-   opened afterwards, shows a recent last contact).
-4. `journalctl -b | grep gkr-pam` shows `unlocked login keyring`, and
-   `journalctl --user -b | grep -i reperio` shows no keyring error.
+- **The keys are not in the host's Secret Service.** The manifest has
+  no `--talk-name=org.freedesktop.secrets`. In a sandbox, libsecret
+  uses its file backend whenever the Secret portal answers: it checks
+  `/.flatpak-info` and the portal's `version`[^libsecret]. The file is
+  `~/.var/app/de.nexumia.Reperio/data/keyrings/default.keyring`. Its
+  key comes from `org.freedesktop.portal.Secret.RetrieveSecret`.
+  Phosh's `phosh-portals.conf` routes that portal to gnome-keyring
+  (`org.freedesktop.impl.portal.Secret=gnome-keyring`)[^phosh-portals].
+  gnome-keyring 51.1 installs `gnome-keyring.portal` (Alpine's package
+  as built). gnome-keyring keeps one random key per app id in the
+  user's default collection, on the phone **login** (above).
+- **A locked keyring prompts.** When that collection is locked, the
+  portal unlocks it with a credential without a value, which
+  gnome-keyring's PKCS #11 layer turns into its password
+  prompt[^gkr-portal]. The lookup waits for the answer; neither
+  xdg-desktop-portal[^xdp-secret] nor libsecret sets a time limit. With
+  the right password it succeeds. When the prompt is dismissed, the portal
+  returns an error, libsecret fails the lookup, and
+  `phosh_toolkit.keyring` logs it and answers `None`. The next lookup
+  prompts again. Reproduced 2026-12-22 on a desktop bus with
+  gnome-keyring 46.1 and a stand-in for the prompter (locked: "Unlock
+  Login Keyring"; unlocked: no prompt); how Phosh shows it was not
+  looked at.
+- **Without the Secret portal**, libsecret would talk to
+  `org.freedesktop.secrets`. The sandbox blocks that, so the toolkit
+  would keep the keys in memory only, and they would be lost at the
+  next start.
+
+**What the client relies on:** the login keyring is unlocked at the
+first login, before autostart (PAM, the journal above), and the Secret
+portal then reads from it without a prompt. Nothing in this chain
+waits for a person. It breaks in two cases:
+
+- The login keyring's password is not the login password. The keyring
+  stays locked after login, and the `--service` start opens the
+  keyring's prompt. The client starts once the password is entered.
+  When the prompt is dismissed, `Client.read_config` sees no keys and
+  the process ends without a word; the phone stays unfindable until
+  the user opens Reperio. #69 makes the client say so instead of
+  ending. It must not look the keys up again on a timer: each lookup
+  would prompt again.
+- The Secret portal is missing: the keys were never saved (above), and
+  the process ends the same way.
+
+Not run end to end: Reperio had no account on the phone when it was
+checked. The first reboot with an account set up confirms the chain in
+normal use. Log in at the greeter and do not open Reperio. The web
+interface then shows the phone as seen within a few minutes, and
+Reperio's main page, opened later, shows a recent contact.
 
 # Argon2id in the sandbox
 
@@ -295,6 +341,10 @@ desktop too.
 [^userrepo]: `PushUser` in `user_repository.go`.
 [^toolkit-location]: `phosh_toolkit.location`: portal session with a parent window.
 [^chatty]: `mm_account_add_sms`, `parse_sms` and `sms_state_changed_cb` in Chatty's `chatty-mm-account.c` at v0.8.9.
+[^libsecret]: `backend_get_impl_type` in libsecret 0.21.7 `secret-backend.c`; `_secret_file_backend_check_portal_version` and the `keyrings/default.keyring` path in `secret-file-backend.c`.
+[^gkr-portal]: gnome-keyring 51.1: `ensure_collection` and `unlock_collection` (a transient credential with a null value) in `daemon/dbus/gkd-secret-portal.c`; `auth_C_CreateObject` in `pkcs11/wrap-layer/gkm-wrap-layer.c` and `gkm_wrap_prompt_for_credential` in `gkm-wrap-prompt.c` (a null value asks the user); the test `portal-retrieve-secret-locked` in `daemon/dbus/test-dbus-portal.c` expects the prompt; `daemon/meson.build` installs `gnome-keyring.portal`.
+[^xdp-secret]: `src/secret.c` in xdg-desktop-portal 1.21.1 (the phone has 1.22.1): the backend call has the timeout `G_MAXINT`.
+[^phosh-portals]: `data/phosh-portals.conf` in Phosh v0.58.0.
 [^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
 [^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
 [^sandbox]: UnifiedPush, "Sandbox Linux apps": a Flatpak app owns its own id without `--own-name`.
