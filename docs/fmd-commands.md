@@ -19,6 +19,8 @@ sources:
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/net/ServerCommandDownloader.kt
   - id: splitter
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/commands/StringSplitter.kt
+  - id: parser
+    resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/commands/CommandParser.kt
   - id: web
     resource: https://gitlab.com/fmd-foss/fmd-server/-/tree/294e4953b96835f48092fd0a717b4199fcced07a/web/src
   - id: sms
@@ -59,11 +61,30 @@ same honesty per command ([Linux mapping](linux-mapping.md)).
 # In Reperio
 
 `fmd/items.py` builds and parses the item plaintexts below;
-`device/parser.py` turns a command line into a name and arguments. Over
-FMD Server the line has no keyword and no password, so the parser takes
-`<command> <options>`. The SMS transport will later have to strip
-`<keyword> <password>` (and check the sender) before it calls the
-parser; that is not built.
+`device/parser.py` turns a command line `[<PIN>] <command> <options>`
+into a name, arguments and the PIN (the access password). The line has
+no keyword: over FMD Server there is none, and the SMS transport (#70,
+not built) strips it, then checks sender and PIN. As upstream's
+`CommandParser.kt`[^parser]:
+
+- **PIN.** A first word that is no command name, in any case, is the PIN
+  and the second word the command. A PIN with no command or an unknown
+  one is `help`. So `reboot` is not an error but a PIN with `help`; the
+  parser cannot know a PIN from a typing mistake. The PIN is in no error
+  text and not in the `repr` of the result.
+- **Help-loop guard.** A line that holds three or more command names is
+  refused (`HelpLoop`), because it may be Reperio's own `help` answer
+  coming back. The names are searched anywhere in the raw line, case
+  sensitive: `ringermode` counts for `ring` too, and so does the PIN
+  `spring`.
+
+The guard is off for FMD Server (`text_answers=False`), where upstream
+applies it too: answers there are data items, so nothing can loop, and a
+`lock` message such as "Please ring me or locate it" must still lock the
+phone. A PIN over FMD Server is ignored, since the account passphrase
+already gave access. Two differences remain for the SMS transport: the
+keyword itself is not searched for command names, and an empty line is
+an error where upstream answers a bare keyword with `help`.
 
 Tokenising follows upstream's `splitBySpaceWithQuotes`
 (`commands/StringSplitter.kt`)[^splitter]: split on spaces, double
@@ -71,15 +92,18 @@ quotes group words, each token is stripped of whitespace and of leading
 and trailing quotes, blank tokens are dropped. `lock` joins its tokens
 with one space (`LockCommand.kt`: `args.joinToString(" ")`)[^commands].
 `locate` accepts any combination of `last|all|cell|fused|gps` and
-`acc=<int>` and ignores other words; an unparsable `acc=` counts as
-absent (`LocateCommand.kt`)[^commands].
+`acc=<int>` and ignores other words. Only the first `acc=` counts; the
+number is what Kotlin's `toInt()` accepts (a sign, 32 bits), anything
+else counts as absent (`LocateCommand.kt`)[^commands]. The parser hands
+it on in plain decimal (`acc=+50` becomes `acc=50`).
 
 Reperio is stricter than upstream in two places: `ring` accepts only
 `long` or an integer (upstream falls back to the default duration for
 anything else, `RingCommand.kt`), and `delete <password> <x>` accepts
 only `dryrun` as `<x>` (upstream treats any second argument containing
-`dry` as a dry run, `DeleteCommand.kt`)[^commands]. Unknown commands and
-bad options raise errors; the device loop deletes such commands
+`dry` as a dry run, `DeleteCommand.kt`)[^commands]. Bad options raise
+errors; the device loop deletes such commands, and `help`, which it has
+no way to answer
 ([architecture](architecture.md#command-contract)).
 
 # Over FMD Server
@@ -164,4 +188,5 @@ user's API key) with the cell the modem is on
 [^downloader]: `ServerCommandDownloader.kt`: keyword is prepended to the downloaded command.
 [^sms]: `SmsTransport.kt`.
 [^splitter]: `commands/StringSplitter.kt`, fmd-android `39b8e003`.
+[^parser]: `commands/CommandParser.kt`, fmd-android `39b8e003`.
 [^web]: fmd-server `294e4953`, `web/src/lib/api.ts`, `components/modals/SettingsModal.tsx`, `components/modals/PhotosModal.tsx`.
