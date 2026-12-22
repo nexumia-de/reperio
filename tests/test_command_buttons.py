@@ -29,30 +29,35 @@ def wait_for(condition, seconds=5):
 
 
 class Blocking:
-    """A command whose run() waits until stop(), like Flash and Locate."""
+    """A command whose run() waits for `done`, like Flash and Locate."""
 
     def __init__(self):
-        self.stopped = threading.Event()
+        self.ended = None
 
-    def run(self, args):
-        self.stopped.wait(5)
+    def run(self, args, done):
+        self.ended = done.wait(5)
         return None
-
-    def stop(self):
-        self.stopped.set()
 
 
 class Ringing:
+    """Rings from the end of run(), which waits for `begin`."""
+
     def __init__(self):
         self.args = None
         self.stops = 0
+        self.ringing = False
+        self.begin = threading.Event()
+        self.begin.set()
 
     def run(self, args):
+        self.begin.wait(5)
         self.args = args
+        self.ringing = True
         return None
 
     def stop(self):
         self.stops += 1
+        self.ringing = False
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +74,7 @@ def test_stop_ends_a_running_test_at_once():
     button.emit("clicked")
     assert button.get_label() == "Test"
     wait_for(lambda: toasts)
-    assert command.stopped.is_set() and toasts == ["Test stopped"]
+    assert command.ended is True and toasts == ["Test stopped"]
     assert button.get_sensitive()
 
 
@@ -81,12 +86,28 @@ def test_ring_test_shows_stop_while_ringing():
     button.emit("clicked")
     wait_for(lambda: toasts)
     assert command.args == ("5",)
-    assert toasts == ["Ringing for 5 seconds. Silent? Tap the info button"]
+    assert toasts == ["Silent? Tap the info button"]
     assert button.get_label() == "Stop"
     button.emit("clicked")
     wait_for(lambda: len(toasts) == 2)
     assert command.stops == 1 and button.get_label() == "Test"
     assert toasts[-1] == "Ringing stopped"
+    assert button.get_sensitive()
+
+
+def test_stop_before_the_ring_began_still_ends_it():
+    toasts = []
+    command = Ringing()
+    command.begin.clear()
+    button = RunTestButton(command, "ring", "Ring", toasts.append)
+    button.emit("clicked")
+    button.emit("clicked")
+    assert not button.get_sensitive()
+    threading.Timer(0.2, command.begin.set).start()
+    wait_for(lambda: toasts)
+    assert command.args == ("5",) and not command.ringing
+    assert toasts == ["Ringing stopped"]
+    assert button.get_label() == "Test" and button.get_sensitive()
 
 
 class Apps:
@@ -126,7 +147,7 @@ def test_allow_ringing_adds_the_app(monkeypatch):
     dialog.emit("response", "allow")
     wait_for(lambda: toasts)
     assert apps.allows == 1 and button.note() == ""
-    assert toasts == ["Reperio can now ring in silent mode"]
+    assert toasts == ["Can now ring in silent mode"]
 
 
 def test_already_allowed_only_says_so(monkeypatch):

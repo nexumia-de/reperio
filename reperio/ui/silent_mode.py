@@ -1,4 +1,4 @@
-"""The info button left of Ring's Test: whether Reperio may ring while
+"""The info button left of Ring's Test: whether the app may ring while
 the phone is in silent mode, and **Allow Ringing**, which adds the app
 to feedbackd's important apps (reperio/platform/important_apps.py).
 When the setting cannot be read or written, the dialog explains the
@@ -14,18 +14,19 @@ from reperio.platform.important_apps import ImportantApps
 
 TITLE = "Ringing in Silent Mode"
 TOOLTIP = "Ringing in silent mode"
-ALLOWED = "Reperio rings at full volume even when the phone is silent"
-ASK = ("In silent mode the phone only vibrates. Allow Reperio to ring "
-       "anyway, so you can hear the phone when you look for it")
-MANUAL = ("In silent mode the phone only vibrates. To let Reperio ring "
-          "anyway, add this app ID to the list “allow-important” of the "
-          "setting org.sigxcpu.feedbackd, for example in dconf Editor, "
-          "and keep the entries already there")
+ALLOWED = ("Find My Device rings at full volume even when the phone is in "
+           "silent mode")
+ASK = ("In silent mode the phone only vibrates. Allow Find My Device "
+       "to ring anyway, so you can hear the phone when you look for it.")
+MANUAL = ("In silent mode the phone only vibrates. To let Find My "
+          "Device ring anyway, add this app ID to the list "
+          "“allow-important” of the setting org.sigxcpu.feedbackd, for "
+          "example in dconf Editor, and keep the entries already there.")
 
 
 class SilentModeButton(Gtk.Button):
     def __init__(self, toast, apps=None):
-        super().__init__(icon_name="dialog-information-symbolic",
+        super().__init__(icon_name="help-about-symbolic",
                          valign=Gtk.Align.CENTER, tooltip_text=TOOLTIP)
         self.add_css_class("flat")
         self.update_property([Gtk.AccessibleProperty.LABEL], [TOOLTIP])
@@ -39,7 +40,7 @@ class SilentModeButton(Gtk.Button):
         tasks.run(self._apps.allowed, self._read)
 
     def note(self):
-        """The hint for the ring test toast."""
+        """The ring test toast while ringing is not allowed, or ""."""
         return "" if self.allowed else "Silent? Tap the info button"
 
     def _read(self, allowed, _error):
@@ -75,7 +76,7 @@ class SilentModeButton(Gtk.Button):
 
     def _allowed(self, _result, error):
         if error is not None:
-            self._toast("Ringing in silent mode could not be allowed")
+            self._toast("Ringing could not be allowed")
             return
         self.allowed = True
-        self._toast("Reperio can now ring in silent mode")
+        self._toast("Can now ring in silent mode")

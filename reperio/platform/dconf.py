@@ -44,10 +44,13 @@ class Dconf:
     def read(self, key):
         """The value of `key`, or None when the user never set it.
         OSError when the database cannot be read, ValueError when it is
-        damaged."""
+        damaged. A missing folder is an error too: it means that this
+        app cannot see the user's settings, not that there are none."""
         try:
             with open(self._path, "rb") as file:
                 data = file.read()
         except FileNotFoundError:
+            if not os.path.isdir(os.path.dirname(self._path)):
+                raise
             return None
         return gvdb.read(data, key)

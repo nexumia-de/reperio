@@ -15,7 +15,9 @@ A command is any object with:
         line. Answers are reperio.fmd.items.Location or Picture; the
         loop encrypts and uploads them. Blocks; called from the loop's
         worker thread, only after available() said yes. An exception
-        means "failed": the loop logs its type and goes on.
+        means "failed": the loop logs its type and goes on. Flash and
+        Locate also take run(args, done): setting the threading.Event
+        `done` ends that run early (the main page's Stop).
 
 No GTK.
 """

@@ -106,7 +106,28 @@ def test_locator_failure():
 def test_locator_stop_ends_the_wait_at_once():
     location = FakeLocation([(1.0, 2.0, 500.0)])
     locator = PortalLocator(lambda: location, idle_add=_now)
-    threading.Timer(0.05, locator.stop).start()
+    done = threading.Event()
+    threading.Timer(0.05, done.set).start()
     started = time.monotonic()
-    assert locator.locate(timeout=30).accuracy == 500.0
+    assert locator.locate(timeout=30, done=done).accuracy == 500.0
     assert time.monotonic() - started < 5 and location.stopped
+
+
+def test_locator_stopped_before_it_began_does_not_wait():
+    locator = PortalLocator(lambda: FakeLocation([]), idle_add=_now)
+    done = threading.Event()
+    done.set()
+    started = time.monotonic()
+    assert locator.locate(timeout=30, done=done) is None
+    assert time.monotonic() - started < 5
+
+
+def test_locator_stop_leaves_another_search_running():
+    locator = PortalLocator(lambda: FakeLocation([]), idle_add=_now)
+    remote = threading.Thread(target=locator.locate, args=(1,))
+    remote.start()
+    done = threading.Event()
+    done.set()
+    locator.locate(timeout=30, done=done)
+    assert remote.is_alive()
+    remote.join(5)

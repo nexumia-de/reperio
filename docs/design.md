@@ -81,7 +81,7 @@ a Problem…** and **About Find My Device**. Top to bottom:
    cannot run shows a warning icon and "Not available on this
    system"; the technical reason goes to the log only. Ring has an
    info button left of **Test** ("Ringing in Silent Mode",
-   `ui/silent_mode.py`): when Reperio may not ring in silent mode yet,
+   `ui/silent_mode.py`): when the app may not ring in silent mode yet,
    the dialog explains it and offers **Allow Ringing**, which adds the
    running app id to feedbackd's important apps and keeps the entries
    there ([Linux mapping](linux-mapping.md#commands), `ring`); when

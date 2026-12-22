@@ -69,3 +69,14 @@ def test_unreadable_database_cannot_allow(tmp_path):
     bus = Bus()
     apps = ImportantApps(bus, "de.nexumia.Reperio", Dconf(bus, database))
     assert apps.allowed() is None and not apps.can_allow()
+
+
+def test_a_hidden_dconf_folder_cannot_allow(tmp_path):
+    """The user may have a list this app cannot see: never replace it."""
+    bus = Bus()
+    apps = ImportantApps(bus, "de.nexumia.Reperio",
+                         Dconf(bus, tmp_path / "hidden" / "user"))
+    assert apps.allowed() is None and not apps.can_allow()
+    with pytest.raises(OSError):
+        apps.allow()
+    assert bus.calls == []
