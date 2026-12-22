@@ -67,9 +67,10 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
+| `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
-| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`. No GTK |
-| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py`; `text.py` (times in words) ([design](design.md)) |
+| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
+| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app
@@ -184,6 +185,30 @@ the cycle ends and a `ring` sent meanwhile is not held up.
 - Follow-ups live in memory only. When the app ends, the search is gone;
   what was posted stays.
 
+# SMS transport
+
+`Client` starts `SmsCommands` (`device/sms/service.py`) beside the
+`Service`, with the same command registry, when `sms.json` says so, and
+stops it at log out; without an account it does not run (#79).
+
+1. `platform/sms_modem.py` reads each received SMS on the main loop
+   ([why at once](linux-mapping.md#sms-transport)).
+2. `SmsTransport.received()` drops what does not begin with the keyword,
+   without a log line, and queues the rest for one worker thread.
+3. An SMS older than a day, or one that `handled.py` knows (a hash of
+   sender and time in `sms-handled.json`), does not run. It is
+   remembered before it runs. If that file cannot be written, the
+   command runs all the same.
+4. `access.py` decides ([rules](fmd-commands.md#over-sms)), the command
+   runs, `replies.py` words the answer. A `FollowUp` runs in a
+   `FollowUps` per number with `few=True`.
+
+A command from the server can run at the same time as one by SMS, as it
+always could beside **Test**. An answer that ModemManager refuses is
+logged and lost, except that a position search tries again with its next
+answer. Logs never hold numbers, texts, passwords or answers; info lines
+of `reperio` go to the journal (`main.py`).
+
 # Secrets
 
 | Secret | Where |
@@ -191,6 +216,7 @@ the cycle ends and a `ring` sent meanwhile is not held up.
 | `K_master`, `K_pwk` | `phosh_toolkit.keyring` (libsecret); in the Flatpak libsecret's file in the app's data folder, its key from the Secret portal, which gnome-keyring serves from the login keyring ([secrets after boot](linux-mapping.md#secrets-after-boot)) |
 | access token | memory; fetched again with `K_pwk` |
 | passphrase | never stored |
+| SMS password | salted scrypt hash in `sms.json` (mode 0600), so that commands by SMS need no keyring |
 | last accepted command time | settings file (`device/state.py`: JSON, mode 0600, the caller gives the path); losing it weakens replay protection ([protocol](fmd-server-protocol.md#replay-protection-for-commands)) |
 
 After a reboot the device client starts only with the user session,

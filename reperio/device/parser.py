@@ -1,7 +1,7 @@
 """Command line to command name and arguments (docs/fmd-commands.md).
 
 The line is `[<pin>] <command> <options>`, without FMD's keyword: over
-FMD Server there is none, the SMS transport will strip it. Whoever
+FMD Server there is none, the SMS transport strips it. Whoever
 calls `parse` decides what the PIN allows; it is a secret and appears
 in no error and no repr. Mirrors upstream's `commands/CommandParser.kt`
 (fmd-android 39b8e003).
