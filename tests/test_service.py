@@ -31,6 +31,10 @@ class Loop:
     def __init__(self, fail=False):
         self.fail = fail
         self.runs = 0
+        self.stopped = False
+
+    def stop(self):
+        self.stopped = True
 
     def check_now(self):
         self.runs += 1
@@ -83,7 +87,7 @@ def test_start_and_stop(monkeypatch):
     service.start()
     assert service.running
     service.stop()
-    assert not service.running
+    assert not service.running and service.loop.stopped
 
 
 def test_wake_checks_in_a_thread_and_once_more_when_woken_meanwhile():

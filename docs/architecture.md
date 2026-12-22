@@ -63,6 +63,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `fmd/items.py` | location and picture JSON, command text ([formats](fmd-commands.md)) |
 | `fmd/wire.py` | an encrypted item between `crypto.SealedItem` and the API's JSON object (hex id, Base64) |
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
+| `device/follow_ups.py` | runs what a command still does after its `run()` returned, beside the cycle |
 | `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
@@ -87,7 +88,8 @@ As built (`device/commands/__init__.py`): a command is any object with
 `available()` answering `(True, "")` or `(False, reason)`, cheap and
 not blocking, and `run(args)` answering a list of `items.Location` or
 `items.Picture` (or nothing); `args` is the tuple of
-`device/parser.py`. `Registry.register(name, command)` takes only names
+`device/parser.py`. An answer that takes longer is a `FollowUp` in that
+list ([below](#answers-after-the-cycle)). `Registry.register(name, command)` takes only names
 the parser knows, `status()` gives the main page its list.
 `device/commands/defaults.py` registers `locate`, `ring`, `lock`,
 `flash`, `ringermode`, `gps` and `bluetooth` (the last two through
@@ -154,14 +156,33 @@ failure in a row up to 6 times the interval (30 minutes), and never
 less than the failure asked for; the first success returns to the
 interval. An unexpected exception is logged by type and waits the
 maximum. `Poller.run(stop)` blocks in a thread of its own on a
-`threading.Event`; it uses no GLib, and since a cycle blocks (HTTP,
-later a GPS fix) it needs that thread anyway.
+`threading.Event`; it uses no GLib, and since a cycle blocks (HTTP)
+it needs that thread anyway.
 
 A push calls `Service.wake()`: a check in a thread of its own; a wake
 during that check runs one more check after it. Checks of the poller
 and of wakes are serialised by the loop's lock. After each good check
 `Service.after_check` lets the Push setting retry a failed upload of
 the push URL.
+
+## Answers after the cycle
+
+`locate` searches for minutes ([why](linux-mapping.md#quick-fix-first)).
+Its `run()` answers a `FollowUp` (`device/commands/__init__.py`) at once,
+and `device/follow_ups.py` runs that in a daemon thread of its own, so
+the cycle ends and a `ring` sent meanwhile is not held up.
+
+- `post(answer)` uploads one answer under `Loop.lock` and says whether
+  it worked. The follow-up decides whether to try again.
+- One follow-up per command name: the same command again replaces the
+  running one, whose later answers are dropped.
+- `Service.stop()` calls `Loop.stop()`, which ends them all. A post that
+  waits for the lock during a logout checks this once it has the lock
+  and uploads nothing.
+- `Locked`, `Forbidden` and `NotLoggedIn` end the follow-up, so that it
+  adds at most one failed login to a locked account.
+- Follow-ups live in memory only. When the app ends, the search is gone;
+  what was posted stays.
 
 # Secrets
 

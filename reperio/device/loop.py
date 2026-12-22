@@ -1,6 +1,7 @@
 """The device client's cycle: download the pending commands, check and
 decrypt them, run each through the command registry, delete it from the
-server and upload its answers (docs/fmd-server-api.md, "Flows";
+server and upload its answers; what takes longer goes on beside the
+cycle (follow_ups.py) (docs/fmd-server-api.md, "Flows";
 docs/fmd-server-protocol.md, "Replay protection for commands").
 
 A command is run at most once: the time of the last accepted command is
@@ -22,6 +23,8 @@ import threading
 import time
 
 from reperio.device import parser
+from reperio.device.commands import FollowUp
+from reperio.device.follow_ups import FollowUps
 from reperio.device.wakeup import CheckFailed
 from reperio.fmd import api as fmd_api
 from reperio.fmd import crypto, items, wire
@@ -64,6 +67,13 @@ class Loop:
         self._state = state
         self._clock = clock
         self.lock = lock or threading.Lock()
+        self._follow_ups = FollowUps(self.lock, self._upload)
+
+    def stop(self):
+        """Ends what commands still do in the background; a cycle in
+        progress ends on its own. For good: a stopped loop starts no
+        such work again."""
+        self._follow_ups.stop()
 
     def check_now(self):
         """What a wake-up calls. A cycle that could not be done raises
@@ -127,7 +137,7 @@ class Loop:
         try:
             self._delete(item_id)
         finally:
-            self._upload(username, answers)
+            self._upload(answers)
         return ran
 
     def _run(self, item_id, plaintext):
@@ -153,11 +163,18 @@ class Loop:
             return [], 0
         log.info("running command %s: '%s'", item_id, command.name)
         try:
-            return list(handler.run(command.args) or ()), 1
+            answers = list(handler.run(command.args) or ())
         except Exception as error:
             log.error("command '%s' failed: %s", command.name,
                       type(error).__name__)
             return [], 1
+        now = []
+        for answer in answers:
+            if isinstance(answer, FollowUp):
+                self._follow_ups.start(command.name, answer)
+            else:
+                now.append(answer)
+        return now, 1
 
     def _delete(self, item_id):
         if not isinstance(item_id, str) or not _HEX.fullmatch(item_id):
@@ -168,7 +185,8 @@ class Loop:
         except NotFound:
             pass  # already gone
 
-    def _upload(self, username, answers):
+    def _upload(self, answers):
+        username = self._account.username
         by_type = {}
         for answer in answers:
             for cls, data_type in _ANSWER_TYPES:

@@ -4,6 +4,7 @@ import threading
 
 import pytest
 
+from reperio.device.commands import FollowUp
 from reperio.device.commands import locate as locate_module
 from reperio.device.commands.flash import Flash
 from reperio.device.commands.locate import Locate
@@ -27,9 +28,9 @@ class Locator:
         return self.fix
 
 
-def test_locate_answers_the_fix_with_battery():
+def test_locate_test_answers_the_fix_with_battery():
     locator = Locator(Fix(52.5, 13.4, 12.0, 1_700_000_000_000))
-    [answer] = Locate(locator, lambda: 81).run(())
+    [answer] = Locate(locator, lambda: 81).run((), threading.Event())
     assert (answer.lat, answer.lon, answer.accuracy) == (52.5, 13.4, 12.0)
     assert answer.bat == 81 and answer.date == 1_700_000_000_000
     assert answer.provider == locate_module.PROVIDER
@@ -37,7 +38,7 @@ def test_locate_answers_the_fix_with_battery():
 
 def test_locate_acc_sets_the_wanted_accuracy():
     locator = Locator(Fix(1.0, 2.0, 5.0, 1))
-    Locate(locator, lambda: 50).run(("gps", "acc=10"))
+    Locate(locator, lambda: 50).run(("gps", "acc=10"), threading.Event())
     assert locator.asked == [10]
 
 
@@ -48,15 +49,22 @@ def test_locate_last_does_not_search():
     assert answer.provider == locate_module.PROVIDER_LAST
 
 
-def test_locate_falls_back_to_the_last_fix():
+def test_locate_test_falls_back_to_the_last_fix():
     locator = Locator(fix=None, last=Fix(1.0, 2.0, 40.0, 7))
-    [answer] = Locate(locator, lambda: 50).run(())
+    [answer] = Locate(locator, lambda: 50).run((), threading.Event())
     assert answer.provider == locate_module.PROVIDER_LAST
 
 
-def test_locate_without_any_fix_fails():
+@pytest.mark.parametrize("args", [((), threading.Event()), (("last",),)])
+def test_locate_without_any_fix_fails(args):
     with pytest.raises(LookupError):
-        Locate(Locator(), lambda: 50).run(())
+        Locate(Locator(), lambda: 50).run(*args)
+
+
+def test_locate_from_the_server_does_not_wait():
+    locator = Locator(Fix(1.0, 2.0, 5.0, 1))
+    [answer] = Locate(locator, lambda: 50).run(())
+    assert isinstance(answer, FollowUp) and locator.asked == []
 
 
 class Feedback:

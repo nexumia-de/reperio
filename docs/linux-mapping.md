@@ -48,8 +48,8 @@ done by an agent session with access to the phone, as for the
 
 | Command | Mechanism on Phosh | Flatpak permission | State |
 |---|---|---|---|
-| `locate` | GeoClue through the XDG location portal (`phosh_toolkit.location`)[^toolkit-location], started on the main loop with no parent window (`reperio/platform/location.py`); best fix within 90 s, earlier at 30 m or the `acc=` value; provider `geoclue` | none through the portal | built; the portal (version 1) is on the phone (2026-12-16); a fix without a window after the grant by **Test** is to be confirmed on the phone |
-| `locate last` | last fix kept by the service (memory only), provider `geoclue (last)`; also the answer when no new fix comes | none | built |
+| `locate` | GeoClue through the XDG location portal (`phosh_toolkit.location`)[^toolkit-location], started on the main loop with no parent window (`reperio/platform/location.py`); the first fix at once, then better ones for up to 5 minutes ([below](#quick-fix-first)); provider `geoclue` | none through the portal | built; the portal (version 1) is on the phone (2026-12-16); a fix without a window after the grant by **Test** is to be confirmed on the phone |
+| `locate last` | last fix kept by the service (memory only), provider `geoclue (last)`; also posted when no new fix came within 90 s | none | built |
 | `locate cell` | GeoClue's own `3g` source (cell from ModemManager, looked up at its geolocation service) is on in the phone's `/etc/geoclue/geoclue.conf` (2026-12-16), so `locate` already uses cells; no separate lookup | none | covered by `locate` |
 | `ring` | feedbackd `TriggerFeedback` with event `alarm-clock-elapsed` (PipeWire role Alarm) and the hint `important` | `--talk-name=org.sigxcpu.Feedback` | built. feedbackd 0.8.11 honours `important` only for app ids in the setting `org.sigxcpu.feedbackd allow-important`; otherwise the global profile (`quiet` on the phone) wins and it only vibrates (`fbd-feedback-manager.c` `fbd_feedback_manager_get_effective_level` at v0.8.11). **Allow Ringing** on the main page adds the running app id to that list (`reperio/platform/important_apps.py`): it reads the list from the user's dconf database (`~/.config/dconf/user`, a GVDB file, `reperio/platform/gvdb.py`, `--filesystem=xdg-config/dconf:ro`; dconf has no D-Bus read method and the schema is not in the Flatpak), keeps every entry, starts from feedbackd 0.8.11's default (`mobi.phosh.Shell`, `mobi.phosh.Stevia`, `org.sigxcpu.FbdAlertSlider`, `org.gnome.clocks`, `sm.puri.OSK0`) when the key was never set, and writes through the dconf writer (`reperio/platform/dconf.py`). Checked with dconf-service 0.40 on a desktop (write through the writer, read back with the GVDB reader); not yet on the phone. When the dconf folder is not visible to the app, the list counts as unreadable and is not written. For the main page's **Stop**, Ring has `stop()`, which ends the feedback event; Flash and Locate take a `threading.Event` in `run(args, done)` that ends only that run, so a command from the server at the same time goes on. While it rings, `reperio/platform/volume.py` unmutes the default output and sets it and the alarm role sink (`input.loopback.sink.role.alarm`) to 100 % with `pactl` (`--socket=pulseaudio`), and restores both afterwards unless the user changed them, like the phone's alarm helper. Checked on the phone: 47 % → 100 % → 47 %. While it rings, `reperio/platform/ring_notice.py` shows an urgent notification (`Gio.Application.send_notification`, in the Flatpak through the notification portal, no extra permission) whose **Stop Ringing** button and default action end the ring early (`EndFeedback`), as FMD Android's ring screen does; it is withdrawn when the ring ends |
 | `lock` | `org.gnome.ScreenSaver.Lock` on the session bus | `--talk-name=org.gnome.ScreenSaver` | built; Phosh owns `org.gnome.ScreenSaver` (checked 2026-12-16) |
@@ -74,6 +74,29 @@ permission was granted once; if not, talk to GeoClue directly
 `--system-talk-name` and an entry in GeoClue's application list).
 Mirage simulates locations and Vestigia records them; check their docs
 for what they found about GeoClue on this phone before testing again.
+
+## Quick fix first
+
+Indoors GeoClue gives the phone only a coarse fix (about 25 km) within
+90 s, and GNSS needs minutes from cold (no A-GPS or XTRA; issue #39).
+The web interface shows the newest location, so `locate` from the server
+answers several times (`device/commands/locate_search.py`):
+
+- The first fix is posted at once, however coarse.
+- For up to 5 minutes a better one is posted as soon as its accuracy
+  radius is at most half of the posted one's, or good enough (30 m, or
+  the `acc=` value). A smaller gain is posted when the time is over.
+  From 25 km to 30 m that is at most about ten uploads.
+- A good enough fix ends the search once it is posted.
+- Without any fix after 90 s, or when the portal refuses, the last known
+  one is posted; in the first case the search goes on, and any new fix
+  counts as better, because it says where the phone is now.
+- An upload that failed is tried again with the next better fix and at
+  the end of the search.
+
+**Test** on the main page keeps to one answer within 90 s. The times
+are not yet checked on the phone; the 5 minutes are the issue's
+suggestion.
 
 ## Delete
 

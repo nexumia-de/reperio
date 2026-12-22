@@ -19,11 +19,30 @@ A command is any object with:
         Locate also take run(args, done): setting the threading.Event
         `done` ends that run early (the main page's Stop).
 
+        An answer that takes longer than a cycle of the loop should is
+        a FollowUp among the answers: the loop runs it in a thread of
+        its own (reperio/device/follow_ups.py) and goes on.
+
 No GTK.
 """
 from reperio.device import parser
 
 AVAILABLE = (True, "")
+
+
+class FollowUp:
+    """The part of a command that goes on after run() returned."""
+
+    def run(self, post):
+        """Blocks until done. `post(answer)` uploads one Location or
+        Picture and says whether that worked. An exception means
+        "failed", as in a command's run()."""
+        raise NotImplementedError
+
+    def stop(self):
+        """End run() soon, without another answer. Any thread, must
+        not block."""
+        raise NotImplementedError
 
 
 class Registry:
