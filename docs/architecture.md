@@ -167,17 +167,19 @@ the push URL.
 
 | Secret | Where |
 |---|---|
-| `K_master`, `K_pwk` | Secret Service through `phosh_toolkit.keyring` |
+| `K_master`, `K_pwk` | `phosh_toolkit.keyring` (libsecret); in the Flatpak libsecret's file in the app's data folder, its key from the Secret portal, which gnome-keyring serves from the login keyring ([secrets after boot](linux-mapping.md#secrets-after-boot)) |
 | access token | memory; fetched again with `K_pwk` |
 | passphrase | never stored |
 | last accepted command time | settings file (`device/state.py`: JSON, mode 0600, the caller gives the path); losing it weakens replay protection ([protocol](fmd-server-protocol.md#replay-protection-for-commands)) |
 
 After a reboot the device client starts only with the user session,
 after the login at the greeter, and PAM has unlocked the login keyring
-by then; the lock screen does not lock it again
-([secrets after boot](linux-mapping.md#secrets-after-boot), a reboot
-test by the owner is still open). Logs and problem reports never contain keys,
-tokens, coordinates or command arguments.
+by then; the lock screen does not lock it again. With a locked login
+keyring the lookup opens gnome-keyring's password prompt and waits; when
+the prompt is dismissed, the service currently ends without a word (#69;
+[secrets after boot](linux-mapping.md#secrets-after-boot)). Logs and
+problem reports never contain keys, tokens, coordinates or command
+arguments.
 
 As built (`fmd/account.py`, `fmd/keys.py`):
 
@@ -185,12 +187,13 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   `de.nexumia.Reperio`, each 32 bytes as Base64. Server address and
   username are not secrets and are not kept there; the caller passes
   them in. A missing or damaged entry reads as "not logged in"
-  (`NotLoggedIn`), which is also what a locked keyring looks like:
+  (`NotLoggedIn`), which is also what a keyring left locked looks like:
   `phosh_toolkit.keyring` answers `None` for both.
-- Without a Secret Service the toolkit keeps secrets in memory for the
-  session, so the phone stops being findable at the next start until
-  the user enters the passphrase again. The setup page has to say so
-  (nexumia-de/phosh-toolkit#97 lets an app ask the keyring).
+- Without a Secret Service or Secret portal the toolkit keeps secrets
+  in memory for the session, so the phone stops being findable at the
+  next start until the user enters the passphrase again. The setup page
+  has to say so (nexumia-de/phosh-toolkit#97 lets an app ask the
+  keyring).
 - `Account.call(request, *args)` is the only way to an authenticated
   call: it adds the token and, on 401, logs in again with `K_pwk` and
   repeats the call once. A token that was fetched for this very call is
