@@ -374,12 +374,18 @@ For code in `ui/` that means:
 - A group that its own rows call connects them with `widgets.weakly()`
   (`SmsGroup`; it held the preferences).
 - `tests/test_closed_pages.py` opens and closes each page and dialog of
-  the app; a new one gets its case there. It watches GTK's objects
-  (`widget.weak_ref()`).
+  the app and its window; a new one gets its case there. It watches GTK's
+  objects (`widget.weak_ref()`).
 
-Not freed: the main window itself once it is closed (nexumia-de/reperio#113),
-and what libadwaita 1.5 keeps of any closed `Adw.PreferencesDialog` (its
-own inner widgets, tried with an empty one).
+The app runs on without its window, so a closed window is freed too
+(`Closer.free_window()`): it loses its pages, its actions and `_nav`,
+`_toasts` and the like. What the client or a page still tells it asks
+`closing.closed(self)` in `Window`; a sign-in that worked still sets the
+account up. The window lets go of the client in `unrealize`, not in
+`destroy`, which GTK 4 emits only for a window that nothing holds.
+
+Not freed: what libadwaita 1.5 keeps of any closed `Adw.PreferencesDialog`
+(its own inner widgets, tried with an empty one).
 
 # Tests
 

@@ -44,12 +44,13 @@ def window(rig, monkeypatch):  # noqa: F811
     window = window_module.Window(
         None, store=setup_config.store(rig.folder / "account.json"),
         keys=rig.client.keys, client=rig.client)
-    window.signed_in, window.forms = 0, []
+    # `forms` is also held here: a closed window loses its widgets.
+    window.signed_in, window.forms = 0, (forms := [])
     wait_for(lambda: shown(window, "ready"))
     yield window
     rig.distributor.let_go()
     # Before connect.connect is the real one again.
-    wait_for(lambda: not any(form._busy for form in window.forms))
+    wait_for(lambda: not any(form._busy for form in forms))
     window.destroy()
 
 
