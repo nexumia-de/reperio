@@ -1,5 +1,5 @@
-"""scripts/check.sh started twice at once, with stand-ins for the toolkit's
-repository, apt, Docker and the test run. What the script shares with the other apps
+"""scripts/check.sh started twice at once, and the session it runs the tests in,
+with stand-ins for the toolkit's repository, apt, Docker and the test run. What the script shares with the other apps
 is tested in phosh-toolkit (tests/test_app_check.py)."""
 
 import os
@@ -36,11 +36,12 @@ def start(tmp_path, monkeypatch):
     toolkit, app, bin_dir = tmp_path / "toolkit", tmp_path / "app", tmp_path / "bin"
     command(toolkit / "scripts/apt-install.sh", APT)
     command(toolkit / "scripts/precheck.sh")
+    command(toolkit / "scripts/test-session.sh", 'echo "session: $*"\n')
     git(toolkit, "init", "-q")
     git(toolkit, "add", ".")
     git(toolkit, "commit", "-q", "-m", "toolkit")
     command(bin_dir / "docker")
-    command(bin_dir / "dbus-run-session")
+    command(bin_dir / "dbus-run-session", "echo 'the real runtime directory'\nexit 1\n")
     for name in ("scripts", "tests/fmd-server"):
         (app / name).mkdir(parents=True)
     git(app, "init", "-q")
@@ -65,3 +66,12 @@ def test_first_runs_started_together_all_pass(start):
     runs = [start() for _ in range(3)]
     outputs = [run.communicate()[0] for run in runs]
     assert [run.returncode for run in runs] == [0, 0, 0], "\n".join(outputs)
+
+
+def test_the_tests_run_in_the_toolkits_private_session(start):
+    """dbus-run-session alone keeps the real XDG_RUNTIME_DIR, where a second
+    document portal works on the mount of the user's own session."""
+    run = start()
+    output = run.communicate()[0]
+    assert run.returncode == 0, output
+    assert "session: .check-venv/bin/python -m pytest -v\n" in output

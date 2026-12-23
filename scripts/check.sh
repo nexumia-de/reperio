@@ -84,6 +84,8 @@ if [[ -n ${CI:-} ]]; then
 elif docker info >/dev/null 2>&1; then
   docker pull -q "$image" || echo "check: no FMD Server image, its tests will not run" >&2
 fi
+# In a session of their own: with the real runtime directory a document portal
+# started by the tests works on the mount of the user's own session.
 PYTHONPATH=$toolkit/lib PHOSH_TOOLKIT_TEST_KEYRING=memory \
-  dbus-run-session -- xvfb-run -a "$venv/bin/python" -m pytest -v "$@"
+  "$toolkit/scripts/test-session.sh" "$venv/bin/python" -m pytest -v "$@"
 echo "check: passed."
