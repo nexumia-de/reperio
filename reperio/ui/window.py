@@ -5,6 +5,7 @@ which the client reads (reperio.client), and without an account on
 whether somebody may send commands by SMS; opening a window asks a
 locked keyring again. The window action `win.preferences` opens the
 preferences, where Sign Out and Delete Account are."""
+import threading
 from functools import partial
 
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -15,7 +16,6 @@ from reperio import APP_NAME
 from reperio.client import Client
 from reperio.setup import appearance as setup_appearance
 from reperio.setup import config as setup_config
-from reperio.setup import connect
 from reperio.ui import delete_account
 from reperio.ui.account_page import AccountPage
 from reperio.ui.preferences import PreferencesDialog
@@ -108,11 +108,12 @@ class Window(Adw.ApplicationWindow):
         return welcome
 
     def _push_account(self, hosted):
-        # The client's own KeyStore: keys the keyring refuses are only in
-        # that object's memory.
-        page = AccountPage(hosted, partial(connect.connect,
-                                           keys=self._client.keys))
+        left = threading.Event()
+        page = AccountPage(hosted, partial(self._client.sign_in, left))
         page.connect("done", self._account_done)
+        # Back, or the window closed: a sign-in that still waits for a
+        # Sign Out is given up.
+        page.connect("unrealize", lambda *_: left.set())
         self._nav.push(page)
 
     def _account_done(self, _page, config):

@@ -305,6 +305,14 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   open the password prompt. The server keeps the push URL, which cannot
   be cleared without the keys. When the prompt is dismissed, the keys
   stay in the keyring and nothing says so yet (issue #99).
+- Sign Out empties the window at once, but its worker can go on: for up
+  to 10 s per call to the distributor, for the server's timeouts, and as
+  long as the keyring's password prompt is open. `Client.sign_in()`, which
+  the account form calls in its own worker, waits for that before it asks
+  the server or stores anything; the form shows its spinner meanwhile.
+  Otherwise the old sign-out removes the new account's keys (issue #101).
+  Leaving the form or closing the window during that wait gives the
+  sign-in up; one that already talks to the server goes on.
 - A registration whose distributor is not running at Sign Out stays in
   `push.json` as still to end, and `Client` tries again without an
   account ([UnifiedPush](linux-mapping.md#unifiedpush-on-the-phone)).
