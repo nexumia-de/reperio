@@ -364,10 +364,9 @@ for weeks. The window follows its navigation view and dialogs with one
 `phosh_toolkit.closing.Closer`, which empties them once they are closed.
 For code in `ui/` that means:
 
-- Pages are replaced with `Window._replace_pages()`, never with
-  `nav.replace()`. It takes the focus out of the old page first: GTK
-  4.14.5 kept each page that was replaced with the focus in it (the
-  account form after a sign-in).
+- Pages are replaced with the `Closer`'s `replace()`, never with
+  `nav.replace()`. It also moves the focus from the old page to the new
+  one; the focus in an open dialog stays there.
 - An answer that comes late (`tasks.run`, the client's `done`, a timer)
   asks `closing.closed(self)` before it touches a widget. What it says
   besides still counts: a sign-in that worked after Back sets the account

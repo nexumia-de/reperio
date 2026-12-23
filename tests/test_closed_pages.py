@@ -17,7 +17,7 @@ try:
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw
+    from gi.repository import Adw, Gtk
     from phosh_toolkit import closing
     from reperio.ui import delete_account, silent_mode
     from reperio.ui import window as window_module
@@ -194,6 +194,20 @@ def test_replaced_first_pages_are_freed(rig):
         assert isinstance(rig.page, WelcomePage)
     assert "RunTestButton" in {type(ref()).__name__ for ref in refs}
     assert not left(refs)
+
+
+def test_a_new_first_page_takes_the_focus(rig):
+    """The keyboard goes on in the page that replaces the form, but not in
+    a text field, which would open the on-screen keyboard."""
+    form = account_form(rig, "hosted")
+    wait(0.4)
+    assert form.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert rig.window.get_focus().is_ancestor(form)
+    rig.sign_in()
+    wait_for(lambda: rig.window.get_focus() is not None)
+    focus = rig.window.get_focus()
+    assert focus.is_ancestor(rig.page)
+    assert not isinstance(focus, Gtk.Editable)
 
 
 # Dialogs

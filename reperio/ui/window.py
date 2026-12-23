@@ -40,7 +40,7 @@ class Window(Adw.ApplicationWindow):
         self._toasts = Adw.ToastOverlay(child=self._nav)
         self.set_content(self._toasts)
         # Frees closed pages and dialogs (docs/architecture.md, "Closed
-        # pages"); pages are replaced with _replace_pages().
+        # pages"); pages are replaced with its replace().
         self._closer = closing.Closer("reperio")
         self._closer.follow(self, self._nav)
         loading = Adw.NavigationPage(title=APP_NAME, child=loading_page())
@@ -103,15 +103,7 @@ class Window(Adw.ApplicationWindow):
         else:
             welcome = self._welcome()
             welcome.connect("sms", lambda *_: self.show_preferences())
-            self._replace_pages(welcome)
-
-    def _replace_pages(self, page):
-        """`page` instead of all pages. GTK 4.14 keeps a page that is
-        taken away with the focus in it; the focus in a dialog stays."""
-        focus = self.get_focus()
-        if focus is not None and focus.is_ancestor(self._nav):
-            self.set_focus(None)
-        self._closer.replace(self._nav, [page])
+            self._closer.replace(self._nav, [welcome])
 
     def _welcome(self, adding=False):
         welcome = WelcomePage(self._menu_button(), self._client, adding)
@@ -154,7 +146,7 @@ class Window(Adw.ApplicationWindow):
         ready.connect("no-account", lambda *_: self._show_home())
         ready.connect("add-account", lambda *_: self._nav.push(
             self._welcome(adding=True)))
-        self._replace_pages(ready)
+        self._closer.replace(self._nav, [ready])
 
     def show_preferences(self):
         if self._preferences is not None:
