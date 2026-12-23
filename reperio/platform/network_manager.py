@@ -19,14 +19,19 @@ DEVICE = NAME + ".Device"
 WIRELESS = DEVICE + ".Wireless"
 ACCESS_POINT = NAME + ".AccessPoint"
 
-# Connection type -> link, the most useful one first; loopback, bridges
-# and the like are left out.
+# Connection type -> link. Any other type (bridge, VLAN, ...) counts only
+# while it has the default route: loopback and a container's bridge have
+# an address, too.
+OTHER = "other"
 LINKS = {"802-11-wireless": "wifi", "802-3-ethernet": "ethernet",
+         "bluetooth": "bluetooth",
          "vpn": "vpn", "wireguard": "vpn", "tun": "vpn",
          "gsm": "mobile", "cdma": "mobile"}
-_ORDER = list(dict.fromkeys(LINKS.values()))
+# The most useful one first.
+_ORDER = ("wifi", "ethernet", "bluetooth", OTHER, "vpn", "mobile")
 _ACTIVATED = 2    # NMActiveConnectionState
 _WIFI_DEVICE = 2  # NMDeviceType
+_NEVER = -1       # LastScan before a device's first scan
 
 SCAN_SECONDS = 10
 _STEP = 0.5
@@ -47,9 +52,12 @@ class NetworkManager:
         found = []
         for path in self._get(PATH, NAME, "ActiveConnections"):
             try:
-                link = LINKS.get(self._get(path, ACTIVE, "Type"))
-                if link is None or self._get(path, ACTIVE,
-                                             "State") != _ACTIVATED:
+                if self._get(path, ACTIVE, "State") != _ACTIVATED:
+                    continue
+                link = LINKS.get(self._get(path, ACTIVE, "Type"), OTHER)
+                if link == OTHER and not (
+                        self._get(path, ACTIVE, "Default") or
+                        self._get(path, ACTIVE, "Default6")):
                     continue
                 address = (self._address(path, "4") or
                            self._address(path, "6"))
@@ -99,8 +107,12 @@ class NetworkManager:
             return
         for _ in range(int(SCAN_SECONDS / _STEP)):
             self._wait(_STEP)
-            if self._get(device, WIRELESS, "LastScan") != before:
+            last = self._get(device, WIRELESS, "LastScan")
+            if last == before:
+                continue
+            if before != _NEVER:
                 return
+            before = last  # the very first scan has only begun
 
     def _address(self, connection, version):
         config = self._get(connection, ACTIVE, f"Ip{version}Config")

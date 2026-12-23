@@ -46,8 +46,11 @@ class TextAnswer:
 @dataclass(frozen=True)
 class State(TextAnswer):
     """How the thing a command switches is set now, in the command's own
-    word for it: `on`, `silent`."""
+    word for it: `on`, `silent`; MISSING when it is not there."""
     value: str
+
+
+MISSING = "missing"
 
 
 class FollowUp:

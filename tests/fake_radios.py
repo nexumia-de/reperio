@@ -1,7 +1,8 @@
-"""The parts of NetworkManager (1.50) and BlueZ (5.79) that
-reperio/platform/network_manager.py and bluez.py use, on a private bus
-with the property types of their documentation. Not real radios: how
-long a scan takes and what polkit allows is not in here."""
+"""The parts of NetworkManager (1.50), BlueZ (5.79) and the rfkill
+service of gnome-settings-daemon (47) that
+reperio/platform/network_manager.py, bluez.py and rfkill.py use, on a
+private bus with the property types of their documentation. Not real
+radios: how long a scan takes and what polkit allows is not in here."""
 from gi.repository import Gio, GLib
 
 from private_bus import connect, own
@@ -11,11 +12,13 @@ NM_PATH = "/org/freedesktop/NetworkManager"
 WIRELESS = NM + ".Device.Wireless"
 BLUEZ = "org.bluez"
 HCI = "/org/bluez/hci0"
+RFKILL = "org.gnome.SettingsDaemon.Rfkill"
 
 # Interface -> property -> type.
 TYPES = {
     NM: {"ActiveConnections": "ao", "Devices": "ao", "WirelessEnabled": "b"},
     NM + ".Connection.Active": {"Type": "s", "State": "u",
+                                "Default": "b", "Default6": "b",
                                 "Ip4Config": "o", "Ip6Config": "o"},
     NM + ".IP4Config": {"AddressData": "aa{sv}"},
     NM + ".IP6Config": {"AddressData": "aa{sv}"},
@@ -34,8 +37,13 @@ BLUEZ_XML = """<node>
   </interface>
   <interface name="org.bluez.Adapter1">
     <method name="StartDiscovery"/><method name="StopDiscovery"/>
+    <property name="Powered" type="b" access="readwrite"/>
   </interface>
 </node>"""
+RFKILL_XML = """<node><interface name="org.gnome.SettingsDaemon.Rfkill">
+  <property name="BluetoothAirplaneMode" type="b" access="readwrite"/>
+  <property name="BluetoothHasAirplaneMode" type="b" access="read"/>
+</interface></node>"""
 
 
 class FakeNetworkManager:
@@ -62,8 +70,10 @@ class FakeNetworkManager:
                                         None)
         return path
 
-    def connect_to(self, kind, v4=(), v6=(), state=2):
-        """A new active connection."""
+    def connect_to(self, kind, v4=(), v6=(), state=2,
+                   default=False, default6=False):
+        """A new active connection; `default`, `default6`: it has the
+        default route."""
         active = self.objects[NM_PATH, NM]["ActiveConnections"]
         path = f"{NM_PATH}/ActiveConnection/{len(active)}"
         configs = {}
@@ -75,15 +85,16 @@ class FakeNetworkManager:
                      "prefix": GLib.Variant("u", 24)} for each in addresses]
             ) if addresses else "/"
         active.append(self.put(path, NM + ".Connection.Active", Type=kind,
-                               State=state, **configs))
+                               State=state, Default=default,
+                               Default6=default6, **configs))
 
-    def add_device(self, kind=2):
+    def add_device(self, kind=2, last_scan=1000):
         devices = self.objects[NM_PATH, NM]["Devices"]
         path = f"{NM_PATH}/Devices/{len(devices)}"
         self.put(path, NM + ".Device", DeviceType=kind)
         if kind == 2:
             self.put(path, WIRELESS, AccessPoints=[], ActiveAccessPoint="/",
-                     LastScan=1000)
+                     LastScan=last_scan)
         devices.append(path)
         return path
 
@@ -107,8 +118,17 @@ class FakeNetworkManager:
             invocation.return_dbus_error(NM + ".Device.NotAllowed", "no")
             return
         invocation.return_value(None)
+        wireless = self.objects[path, WIRELESS]
+        if wireless["LastScan"] < 0:
+            # The very first scan sets it when it begins, too
+            # (_scan_notify_is_scanning in nm-device-wifi.c).
+            wireless["LastScan"] = 1000
+        else:
+            self.finish_scan(path)
+
+    def finish_scan(self, device):
         self.scanned()
-        self.objects[path, WIRELESS]["LastScan"] += 1
+        self.objects[device, WIRELESS]["LastScan"] += 1
 
 
 class FakeBluez:
@@ -116,14 +136,15 @@ class FakeBluez:
         self.connection = connect(address)
         self.calls = []
         self.fail = {}      # method -> D-Bus error name
-        self.powered = powered
+        self.powered = powered  # None: there is no adapter
+        self.power_errors = []  # for the next tries to change Powered
         self.scanning = False
         self.known = []     # properties of devices without a scan
         self.near = []      # and of those only a scan finds
         node = Gio.DBusNodeInfo.new_for_xml(BLUEZ_XML)
         for path, info in zip(("/", HCI), node.interfaces):
             self.connection.register_object(path, info, self._call, None,
-                                            None)
+                                            self._set)
         own(self.connection, BLUEZ)
 
     def _call(self, _connection, _sender, _path, _interface, method, _params,
@@ -138,7 +159,16 @@ class FakeBluez:
             self.scanning = method == "StartDiscovery"
             invocation.return_value(None)
 
+    def _set(self, _connection, _sender, _path, _interface, _name, value):
+        self.calls.append("Powered")
+        if self.power_errors:
+            raise GLib.Error(self.power_errors.pop(0))
+        self.powered = value.unpack()
+        return True
+
     def _objects(self):
+        if self.powered is None:
+            return {}
         objects = {HCI: {"org.bluez.Adapter1": {
             "Powered": GLib.Variant("b", self.powered)}}}
         devices = self.known + (self.near if self.scanning else [])
@@ -148,3 +178,26 @@ class FakeBluez:
                 key: GLib.Variant(kinds[key], value)
                 for key, value in device.items()}}
         return objects
+
+
+class FakeRfkill:
+    """The Bluetooth switch; `changed(blocked)` is what the radio does."""
+
+    def __init__(self, address, blocked=False, changed=lambda blocked: None):
+        self.connection = connect(address)
+        self.blocked = blocked
+        self.changed = changed
+        self.connection.register_object(
+            "/org/gnome/SettingsDaemon/Rfkill",
+            Gio.DBusNodeInfo.new_for_xml(RFKILL_XML).interfaces[0],
+            None, self._get, self._set)
+        own(self.connection, RFKILL)
+
+    def _get(self, _connection, _sender, _path, _interface, name):
+        return GLib.Variant("b", self.blocked
+                            if name == "BluetoothAirplaneMode" else True)
+
+    def _set(self, _connection, _sender, _path, _interface, _name, value):
+        self.blocked = value.unpack()
+        self.changed(self.blocked)
+        return True

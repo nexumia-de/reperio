@@ -1,5 +1,5 @@
-"""platform/network_manager.py and bluez.py against fake services on a
-private bus (tests/fake_radios.py)."""
+"""platform/network_manager.py, bluez.py and rfkill.py against fake
+services on a private bus (tests/fake_radios.py)."""
 import threading
 
 import pytest
@@ -8,11 +8,16 @@ pytest.importorskip("gi")
 
 from gi.repository import Gio  # noqa: E402
 
-from fake_radios import FakeBluez, FakeNetworkManager  # noqa: E402
+from fake_radios import (  # noqa: E402
+    WIRELESS, FakeBluez, FakeNetworkManager, FakeRfkill)
 from private_bus import bus_address, connect, wait_for  # noqa: E402,F401
+from reperio.device.commands import State  # noqa: E402
+from reperio.device.commands.bluetoothscan import BluetoothScan  # noqa: E402
+from reperio.device.commands.switch import Switch  # noqa: E402
 from reperio.platform.bluez import SCAN_SECONDS, Bluez  # noqa: E402
 from reperio.platform.dbus import Bus, DBusUnavailable  # noqa: E402
 from reperio.platform.network_manager import NetworkManager  # noqa: E402
+from reperio.platform.rfkill import Bluetooth  # noqa: E402
 
 
 @pytest.fixture
@@ -72,6 +77,22 @@ def test_addresses_one_per_connection_the_most_useful_first(system, manager):
         ("mobile", "2001:db8::7")]
 
 
+def test_bluetooth_tethering_is_a_connection(system, manager):
+    manager.connect_to("gsm", ["10.2.3.4"])
+    manager.connect_to("bluetooth", ["192.168.44.20"])
+    assert in_worker(NetworkManager(system).addresses) == [
+        ("bluetooth", "192.168.44.20"), ("mobile", "10.2.3.4")]
+
+
+def test_any_type_with_the_default_route_is_a_connection(system, manager):
+    manager.connect_to("802-3-ethernet")  # a port of the bridge
+    manager.connect_to("bridge", ["172.17.0.1"])
+    manager.connect_to("bridge", ["192.168.1.5"], default=True)
+    manager.connect_to("vlan", v6=["2001:db8::5"], default6=True)
+    assert in_worker(NetworkManager(system).addresses) == [
+        ("other", "192.168.1.5"), ("other", "2001:db8::5")]
+
+
 def test_scan_waits_for_the_new_list(system, manager):
     manager.add_device(kind=1)
     wifi = manager.add_device()
@@ -84,6 +105,22 @@ def test_scan_waits_for_the_new_list(system, manager):
     nm = NetworkManager(system, waits.append)
     assert in_worker(nm.scan) == ("Home", "Cafe", "Station \ufffd")
     assert manager.scans == 1 and len(waits) == 1
+
+
+def test_the_very_first_scan_is_waited_for(system, manager):
+    """NetworkManager sets LastScan when it begins and when it ends."""
+    wifi = manager.add_device(last_scan=-1)
+    manager.scanned = lambda: manager.add_point(wifi, b"Home", 40)
+    waits = []
+
+    def wait(seconds):
+        waits.append(seconds)
+        if len(waits) == 4:
+            manager.finish_scan(wifi)
+
+    assert in_worker(NetworkManager(system, wait).scan) == ("Home",)
+    assert len(waits) == 4 and manager.scans == 1
+    assert manager.objects[wifi, WIRELESS]["LastScan"] == 1001
 
 
 def test_a_refused_scan_answers_what_is_known(system, manager):
@@ -153,3 +190,79 @@ def test_a_start_without_an_answer_is_stopped_all_the_same(system, bluez):
     with pytest.raises(DBusUnavailable):
         in_worker(Bluez(bus, None).scan)
     assert not bluez.scanning and bluez.calls[-1] == "StopDiscovery"
+
+
+# The Bluetooth switch and the adapter
+
+def switch(system, wait=lambda seconds: None):
+    return Bluetooth(system, Bluez(system), wait)
+
+
+def answers(system):
+    """What `bluetooth` and `bluetoothscan` answer."""
+    bluetooth = switch(system)
+    scan = BluetoothScan(Bluez(system, lambda seconds: None), bluetooth)
+    return [in_worker(lambda: Switch(bluetooth, "").run(())),
+            in_worker(lambda: scan.run(()))]
+
+
+@pytest.mark.parametrize("blocked, powered, state", [
+    (False, False, "off"),    # AutoEnable=false, bluetoothctl power off
+    (True, False, "off"),
+    (False, None, "missing"),
+    (True, None, "off")])     # some adapters vanish in airplane mode
+def test_both_commands_give_the_same_state(
+        bus_address, system, bluez, blocked, powered, state):  # noqa: F811
+    FakeRfkill(bus_address, blocked)
+    bluez.powered = powered
+    assert answers(system) == [[State(state)], [State(state)]]
+
+
+def test_bluetooth_is_on_when_the_adapter_is_or_nobody_knows_it(
+        bus_address, system):  # noqa: F811
+    rfkill = FakeRfkill(bus_address)
+    assert in_worker(switch(system).get) is True  # no BlueZ
+    rfkill.blocked = True
+    assert in_worker(switch(system).get) is False
+    rfkill.blocked = False
+    FakeBluez(bus_address)
+    assert in_worker(switch(system).get) is True
+
+
+def test_no_switch_and_no_adapter(system, bluez):
+    bluez.powered = None
+    scan = BluetoothScan(Bluez(system), switch(system))
+    assert in_worker(lambda: scan.run(())) == [State("missing")]
+
+
+def test_bluetooth_on_powers_the_adapter(
+        bus_address, system, bluez):  # noqa: F811
+    rfkill = FakeRfkill(bus_address, blocked=True)
+    bluez.powered = False
+    bluez.power_errors = ["BlueZ is still at it"]
+    waits = []
+    in_worker(lambda: switch(system, waits.append).set(True))
+    assert bluez.powered and not rfkill.blocked and len(waits) == 2
+
+
+def test_bluetooth_on_leaves_a_powered_adapter_alone(
+        bus_address, system, bluez):  # noqa: F811
+    def changed(blocked):
+        bluez.powered = not blocked
+
+    rfkill = FakeRfkill(bus_address, blocked=True, changed=changed)
+    bluez.powered = False
+    in_worker(lambda: switch(system, None).set(True))
+    assert not rfkill.blocked and "Powered" not in bluez.calls
+    in_worker(lambda: switch(system, None).set(False))
+    assert rfkill.blocked and "Powered" not in bluez.calls
+
+
+@pytest.mark.parametrize("powered", [False, None])
+def test_bluetooth_that_stays_off_is_a_failure(
+        bus_address, system, bluez, powered):  # noqa: F811
+    FakeRfkill(bus_address)
+    bluez.powered = powered
+    bluez.power_errors = ["no"] * 100
+    with pytest.raises(DBusUnavailable):
+        in_worker(lambda: switch(system).set(True))

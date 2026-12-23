@@ -4,7 +4,7 @@ because any other one cuts an SMS from 160 characters to 70. No answer
 begins with the keyword, so none can come back as a command."""
 import time
 
-from reperio.device.commands import State
+from reperio.device.commands import MISSING, State
 from reperio.device.commands.bluetoothscan import Devices
 from reperio.device.commands.stats import Network
 from reperio.device.sms import alphabet
@@ -33,7 +33,8 @@ _USAGE = {
 _MODES = {"normal": "Sound is on.", "vibrate": "The phone only vibrates.",
           "silent": "The phone is silent."}
 
-_LINKS = {"wifi": "Wi-Fi", "ethernet": "Cable", "vpn": "VPN",
+_LINKS = {"wifi": "Wi-Fi", "ethernet": "Cable",
+          "bluetooth": "Bluetooth", "other": "Network", "vpn": "VPN",
           "mobile": "Mobile data"}
 MAX_ADDRESSES = 2  # leaves room for networks also with IPv6 addresses
 
@@ -76,6 +77,8 @@ def done(name, args):
 def text(name, answer):
     """One SMS for a TextAnswer of the command `name`."""
     if isinstance(answer, State):
+        if answer.value == MISSING:  # only Bluetooth can be
+            return "The phone finds no Bluetooth adapter."
         if name == "bluetoothscan":
             return 'Bluetooth is off. Send "fmd bluetooth on" first.'
         # The same words as after setting it.

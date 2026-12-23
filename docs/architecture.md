@@ -91,7 +91,7 @@ As built (`device/commands/__init__.py`): a command is any object with
 not blocking, and `run(args)` answering a list of `items.Location`,
 `items.Picture` or `TextAnswer` (or nothing); `args` is the tuple of
 `device/parser.py`. A `TextAnswer` holds what was found, not words: a
-`State`, the `Network` of `stats`, the `Devices` of `bluetoothscan`.
+`State` (`MISSING` when the thing is not there), the `Network` of `stats`, the `Devices` of `bluetoothscan`.
 `sms/replies.py` words it for one SMS. FMD Server carries no text, so the
 loop drops it with an info line, and it does not run a command that has
 `text_only = True`, because a scan would hold up the cycle for nothing. An answer that takes longer is a `FollowUp` in that

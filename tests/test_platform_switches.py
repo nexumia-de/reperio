@@ -79,10 +79,15 @@ def test_sound_profile_sets_feedbackd_profile():
         profile.get()
 
 
+class NoBluez:
+    def available(self):
+        return False
+
+
 def test_bluetooth_on_clears_airplane_mode():
     bus = Bus(owners={"org.gnome.SettingsDaemon.Rfkill"},
               props={"BluetoothHasAirplaneMode": True})
-    bluetooth = Bluetooth(bus)
+    bluetooth = Bluetooth(bus, NoBluez())
     assert bluetooth.available()
     bluetooth.set(True)
     bluetooth.set(False)
@@ -94,12 +99,12 @@ def test_bluetooth_on_clears_airplane_mode():
 
 
 def test_bluetooth_unavailable():
-    assert not Bluetooth(Bus()).available()
+    assert not Bluetooth(Bus(), None).available()
     assert not Bluetooth(Bus(owners={"org.gnome.SettingsDaemon.Rfkill"},
-                             fail=True)).available()
+                             fail=True), None).available()
     assert not Bluetooth(Bus(owners={"org.gnome.SettingsDaemon.Rfkill"},
-                             props={"BluetoothHasAirplaneMode": False})
-                         ).available()
+                             props={"BluetoothHasAirplaneMode": False}),
+                         None).available()
 
 
 def test_location_setting_writes_dconf_change_set():
