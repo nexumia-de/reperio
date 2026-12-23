@@ -221,15 +221,20 @@ class Logind:
         self.connection.flush_sync(None)
 
 
+def subscribed(connection):
+    """A round trip, so that the subscription is on the bus before
+    another connection sends the signal."""
+    connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                         "org.freedesktop.DBus", "GetId", None, None, 0,
+                         5000, None)
+
+
 def test_sleep_watch(bus_address):  # noqa: F811
     logind, connection = Logind(bus_address), connect(bus_address)
     total, slept = [100.0], []
     watch = sleep.SleepWatch(slept.append, connection, lambda: total[0])
     watch.start()
-    # A round trip, so that the subscription is on the bus.
-    connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
-                         "org.freedesktop.DBus", "GetId", None, None, 0,
-                         5000, None)
+    subscribed(connection)
     logind.prepare_for_sleep(True)
     total[0] = 160.0
     logind.prepare_for_sleep(False)
@@ -245,6 +250,7 @@ def test_sleep_watch(bus_address):  # noqa: F811
     seen = []
     other = sleep.SleepWatch(seen.append, connection, lambda: total[0])
     other.start()
+    subscribed(connection)
     logind.prepare_for_sleep(False)
     wait_for(lambda: seen)
     assert len(slept) == 2
