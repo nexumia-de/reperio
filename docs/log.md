@@ -1,7 +1,6 @@
 # Directory Update Log
 
 ## 2026-12-23
-* **Update**: Flaky test fixed (issue #86): `test_parts_that_never_come_leave_nothing_behind` waits for the reader's first look at the SMS before it deletes it; before, the delete could win on a loaded machine and the reader logged that the SMS was gone. Only the test changed. Verified: the test repeated under CPU load, with and without the change.
 * **Update**: Review of the check after waking (issue #71): the pause after a refused login is now one for the poller and for waking, grows per refusal in a row (11, 20, 30 minutes) and ends with a check that worked. Before, a phone waking every 12 minutes with an outdated passphrase could keep the account locked most of the time, the poller logged in again right after a refused check on waking, and a check that worked did not end the pause. Two checks side by side no longer keep the same server message twice. [Architecture](architecture.md). Verified with a boot clock set by hand and a fake loop, not against a server or on the phone.
 
 ## 2026-12-22

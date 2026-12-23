@@ -1,0 +1,1 @@
+* **Update**: Flaky test fixed (issue #86): `test_parts_that_never_come_leave_nothing_behind` waits for the reader's first look at the SMS before it deletes it; before, the delete could win on a loaded machine and the reader logged that the SMS was gone. Only the test changed. Verified: the test repeated under CPU load, with and without the change.
