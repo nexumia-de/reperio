@@ -24,7 +24,7 @@ jobs:
   flatpak:
     permissions:
       contents: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@1fd3820fed8ac871e468f9a6894a98dc8f6cbb03 # v0.18.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@c63e23fa5584613dcce7eca03afb8b955f701f81 # v0.20.0
     with:
       manifest: de.nexumia.Reperio.yml
       release: true

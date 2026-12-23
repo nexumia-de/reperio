@@ -37,6 +37,10 @@ class Keyring:
 
     def clear(self, kind):
         self.values.pop(kind, None)
+        return True
+
+    def forget_memory(self):
+        pass
 
 
 @pytest.fixture

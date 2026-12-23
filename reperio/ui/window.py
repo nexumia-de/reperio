@@ -15,7 +15,6 @@ from phosh_toolkit.widgets import loading_page
 from reperio import APP_NAME
 from reperio.client import Client
 from reperio.setup import appearance as setup_appearance
-from reperio.setup import config as setup_config
 from reperio.ui import delete_account
 from reperio.ui.account_page import AccountPage
 from reperio.ui.preferences import PreferencesDialog
@@ -29,9 +28,8 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title=APP_NAME)
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
-        self._store = store or setup_config.store()
         self._client = client or getattr(app, "client", None) or Client(
-            self._store, keys)
+            store, keys)
         self._appearance = appearance or setup_appearance.store()
         preferences = Gio.SimpleAction.new("preferences", None)
         preferences.connect("activate", lambda *_: self.show_preferences())
@@ -102,10 +100,14 @@ class Window(Adw.ApplicationWindow):
             self._nav.replace([welcome])
 
     def _welcome(self, adding=False):
-        welcome = WelcomePage(self._menu_button(), adding)
+        welcome = WelcomePage(self._menu_button(), self._client, adding)
+        welcome.connect("toast", self._toast)
         welcome.connect("hosted", lambda *_: self._push_account(True))
         welcome.connect("own-server", lambda *_: self._push_account(False))
         return welcome
+
+    def _toast(self, _page, text):
+        self._toasts.add_toast(Adw.Toast(title=text))
 
     def _push_account(self, hosted):
         left = threading.Event()
@@ -118,12 +120,11 @@ class Window(Adw.ApplicationWindow):
 
     def _account_done(self, _page, config):
         try:
-            self._store.save(config)
+            self._client.set_up(config)
         except OSError:
             self._toasts.add_toast(Adw.Toast(
                 title="The account could not be saved on this phone"))
             return
-        self._client.start(config)
         if self._preferences is not None:
             # Opened without an account: it lacks the account groups.
             self._preferences.force_close()
@@ -132,8 +133,7 @@ class Window(Adw.ApplicationWindow):
 
     def _show_ready(self, config):
         ready = ReadyPage(config, self._menu_button(), self._client)
-        ready.connect("toast", lambda _page, text: self._toasts.add_toast(
-            Adw.Toast(title=text)))
+        ready.connect("toast", self._toast)
         ready.connect("no-account", lambda *_: self._show_home())
         ready.connect("add-account", lambda *_: self._nav.push(
             self._welcome(adding=True)))

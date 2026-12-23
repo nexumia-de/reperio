@@ -145,15 +145,17 @@ class Account:
     def logout(self):
         """Forget keys and token; the server's session is revoked when
         it can be reached. Works offline. Waits for a new login of
-        another thread, so that its session is revoked too (issue #29)."""
+        another thread, so that its session is revoked too (issue #29).
+        Returns whether the keys are gone (KeyStore.clear())."""
         with self._lock:
             token, self._token = self._token, None
-            self._keys.clear()
+            gone = self._keys.clear()
         if token:
             try:
                 self.api.logout(token)
             except ApiError:
                 pass
+        return gone
 
     # Authenticated calls
 
