@@ -294,7 +294,10 @@ def test_bluetoothscan_counts_what_has_no_name():
         def scan(self):
             return self.found
 
-    command = BluetoothScan(Bluez())
+        def powered(self):
+            return False
+
+    command = BluetoothScan(Bluez(), None)
     assert command.run(()) == [Devices(("TV", "Headphones"), 2)]
     Bluez.found = None
     assert command.run(()) == [State("off")]

@@ -1,8 +1,10 @@
-"""The Bluetooth devices nearby, from BlueZ on the system bus (D-Bus API
-of 5.79, docs/linux-mapping.md, "Networks and devices nearby"). Blocks:
-for a worker thread. No GTK."""
+"""The Bluetooth adapter and the devices nearby, from BlueZ on the
+system bus (D-Bus API of 5.79, docs/linux-mapping.md, "Networks and
+devices nearby"). Blocks: for a worker thread. No GTK."""
 import logging
 import time
+
+from gi.repository import GLib
 
 from reperio.platform.dbus import DBusUnavailable
 
@@ -24,11 +26,25 @@ class Bluez:
     def available(self):
         return self._bus.has_owner(NAME)
 
+    def powered(self):
+        """Whether an adapter is on; None when there is none."""
+        adapters = self._adapters()
+        return any(adapters.values()) if adapters else None
+
+    def power_on(self):
+        """Ask every adapter to turn on; one that refuses is logged."""
+        for adapter in self._adapters():
+            try:
+                self._bus.set_property(NAME, adapter, ADAPTER, "Powered",
+                                       GLib.Variant("b", True))
+            except DBusUnavailable as error:
+                log.info("the Bluetooth adapter was not turned on: %s",
+                         error.name or "no answer")
+
     def scan(self):
         """The name of each device nearby, "" for one without, connected
-        ones first, then the nearest; None when Bluetooth is off."""
-        adapters = [path for path, interfaces in self._objects().items()
-                    if interfaces.get(ADAPTER, {}).get("Powered")]
+        ones first, then the nearest; None when no adapter is on."""
+        adapters = [path for path, on in self._adapters().items() if on]
         if not adapters:
             return None
         started = []
@@ -64,6 +80,12 @@ class Bluez:
             if error.name != IN_PROGRESS:
                 raise
             # A scan of ours that could not be stopped still goes on.
+
+    def _adapters(self):
+        """{path: whether it is on}"""
+        return {path: bool(interfaces[ADAPTER].get("Powered"))
+                for path, interfaces in self._objects().items()
+                if ADAPTER in interfaces}
 
     def _objects(self):
         return self._bus.call(NAME, "/", "org.freedesktop.DBus.ObjectManager",

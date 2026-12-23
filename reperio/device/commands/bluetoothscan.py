@@ -5,7 +5,7 @@ counted, because their addresses mean nothing to a person and most of
 them change all the time."""
 from dataclasses import dataclass
 
-from reperio.device.commands import State, TextAnswer
+from reperio.device.commands import MISSING, State, TextAnswer
 
 
 @dataclass(frozen=True)
@@ -17,9 +17,11 @@ class Devices(TextAnswer):
 class BluetoothScan:
     text_only = True
 
-    def __init__(self, bluez):
-        """`bluez` is a reperio.platform.bluez.Bluez."""
+    def __init__(self, bluez, switch):
+        """`bluez` is a reperio.platform.bluez.Bluez, `switch` a
+        reperio.platform.rfkill.Bluetooth."""
         self._bluez = bluez
+        self._switch = switch
 
     def available(self):
         if self._bluez.available():
@@ -30,7 +32,14 @@ class BluetoothScan:
         """Blocks for some seconds while the phone scans."""
         found = self._bluez.scan()
         if found is None:
-            return [State("off")]
+            return [State(MISSING if self._missing() else "off")]
         names = tuple(name for name in found if name)
         return [Devices(tuple(dict.fromkeys(names)),
                         len(found) - len(names))]
+
+    def _missing(self):
+        """No adapter, and not only because airplane mode took it away:
+        the same answer as `bluetooth` gives."""
+        return (self._bluez.powered() is None
+                and not (self._switch.available()
+                         and self._switch.get() is False))

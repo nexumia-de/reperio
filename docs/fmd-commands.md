@@ -148,7 +148,7 @@ Decided for Reperio, where it differs:
 | `locate` sends at most the first position and one better one | Each answer costs an SMS ([search](linux-mapping.md#quick-fix-first)) |
 | Answers use only the SMS alphabet and at most 160 characters, except `help`, and never begin with `fmd` | One SMS each; no answer can come back as a command |
 | `gps`, `bluetooth` and `ringermode` without an argument answer the state in the words used after setting it | One wording to learn |
-| `stats` answers up to two addresses, one per connection (Wi-Fi, cable, VPN, mobile data; IPv6 only without IPv4), and network names without the BSSID, the one in use first, then the strongest | A name tells a person where the phone is; three times as many fit |
+| `stats` answers up to two addresses, one per connection (Wi-Fi, cable, Bluetooth, VPN, mobile data, and as "Network" any other that has the default route; IPv6 only without IPv4), and network names without the BSSID, the one in use first, then the strongest | A name tells a person where the phone is; three times as many fit |
 | `bluetoothscan` answers names, connected devices first, then the nearest, and only counts devices without a name; upstream lists addresses too | The address of a nameless device says nothing and mostly changes all the time |
 | As many names as fit into one SMS, then "and 5 more"; a name is cut at 32 characters, and what the SMS alphabet lacks becomes the plain letter or `?` (`sms/alphabet.py`) | Names come from strangers and may hold anything |
 | An SMS runs once and only within a day of being sent | Without a messaging app it stays on the modem and is listed at each start |
@@ -158,7 +158,8 @@ phone or switch things, but the answer goes to the real number. The
 password stays readable in the messaging apps of both phones. Wrong
 passwords are not counted; each guess costs an SMS and shows in the
 phone's messaging app. As upstream, `bluetoothscan` does not turn
-Bluetooth on and says so when it is off. A scan takes about ten seconds,
+Bluetooth on and says so when it is off or the phone finds no adapter;
+`bluetooth` gives the same state. A scan takes about ten seconds,
 and the next SMS command waits for it.
 
 # Transports

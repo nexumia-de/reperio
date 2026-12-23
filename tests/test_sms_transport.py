@@ -182,7 +182,7 @@ def test_every_answer_is_cheap_and_cannot_be_a_command():
     long = tuple(f"fmd [{n}] ^^^ \U0001f600 " + "x" * 40 for n in range(30))
     v6 = "2001:db8:1111:2222:3333:4444:5555:6666"
     links = tuple(Address(link, v6)
-                  for link in ("wifi", "ethernet", "vpn", "mobile"))
+                  for link in ("ethernet", "bluetooth", "other", "mobile"))
     for addresses in ((), links):
         for nearby in (None, (), long, ("fmd ring",)):
             texts.append(replies.text("stats", Network(addresses, nearby)))
@@ -190,7 +190,8 @@ def test_every_answer_is_cheap_and_cannot_be_a_command():
         for unnamed in (0, 140):
             texts.append(replies.text("bluetoothscan",
                                       Devices(names, unnamed)))
-    texts.append(replies.text("bluetoothscan", State("off")))
+    texts += [replies.text("bluetoothscan", State(state))
+              for state in ("off", "missing")]
     for text in texts:
         assert alphabet.cost(text) <= 160, text
         assert set(text) <= GSM, set(text) - GSM
@@ -216,7 +217,10 @@ def test_location_text(monkeypatch):
     ("fmd bluetooth", "on", "Bluetooth is on."),
     ("fmd ringermode", "vibrate", "The phone only vibrates."),
     ("fmd bluetoothscan", "off",
-     'Bluetooth is off. Send "fmd bluetooth on" first.')])
+     'Bluetooth is off. Send "fmd bluetooth on" first.'),
+    ("fmd bluetooth", "missing", "The phone finds no Bluetooth adapter."),
+    ("fmd bluetoothscan", "missing",
+     "The phone finds no Bluetooth adapter.")])
 def test_a_state_is_answered(tmp_path, text, state, answer):
     name = text.split()[1]
     phone = Phone(tmp_path, **{name: Command(answers=[State(state)])})
@@ -230,6 +234,10 @@ def test_stats_text():
         (Address("wifi", "192.168.1.20"), Address("mobile", "10.2.3.4")),
         nearby)) == ("Wi-Fi: 192.168.1.20\nMobile data: 10.2.3.4\n"
                      "Wi-Fi nearby: Cafe Central, eduroam")
+    assert replies.text("stats", Network(
+        (Address("bluetooth", "192.168.44.20"),
+         Address("other", "192.168.1.5")), None)) == (
+             "Bluetooth: 192.168.44.20\nNetwork: 192.168.1.5\nWi-Fi is off.")
     assert replies.text("stats", Network((), None)) == (
         "Not connected.\nWi-Fi is off.")
     assert replies.text("stats", Network((), ())) == (

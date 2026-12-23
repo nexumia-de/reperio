@@ -62,7 +62,7 @@ done by an agent session with access to the phone, as for the
 | `lock <msg>` | no known way to put a text on Phosh's lock screen | - | not available; a notification could carry the text |
 | `ringermode` | feedbackd's `Profile` property: `normal` → `full`, `vibrate` → `quiet`, `silent` → `silent` (`reperio/platform/sound_profile.py`); without an argument the same property is read | `--talk-name=org.sigxcpu.Feedback` | built; checked on the phone 2026-12-16 (quiet → silent → quiet from the Flatpak) |
 | `gps on\|off` | the key `org.gnome.system.location enabled`, which Phosh's GeoClue agent honours; written straight to the user's dconf with `ca.desrt.dconf.Writer.Change` (a serialised `a{smv}`), because GSettings inside the Flatpak writes the app's own keyfile (`reperio/platform/location_setting.py`); without an argument the key is read from the user's dconf file; never set counts as off, the schema's default (a distribution's own default is not visible in the Flatpak; the override of postmarketOS' `postmarketos-ui-phosh` 22.4 does not set the key, Phosh's own is **not checked**) | `--talk-name=ca.desrt.dconf` (this lets the app write any of the user's settings; `reperio/platform/dconf.py`), reading: `--filesystem=xdg-config/dconf:ro` | built; checked on the phone 2026-12-16 (off and on again, read back with `gsettings`) |
-| `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`); without an argument the property is read | `--talk-name=org.gnome.SettingsDaemon.Rfkill` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
+| `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`); with BlueZ running, `on` also powers the adapter, and the state asked for is the adapter's ([below](#networks-and-devices-nearby)) | `--talk-name=org.gnome.SettingsDaemon.Rfkill`, `--system-talk-name=org.bluez` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
 | `nodisturb` | Phosh has no Do Not Disturb mode apart from the feedbackd profile, which `ringermode silent` sets; `ring` overrides it anyway | - | not offered |
 | `flash` | the torch LED (first `/sys/class/leds/*:flash` or `*:torch`, `white:flash` on the phone, max 255) through logind `Session.SetBrightness("leds", <led>, <value>)` like Phosh's torch tile; the session is the user's `Display` (`/org/freedesktop/login1/user/self`), because the Flatpak's process is in no login session. Ten blinks of 0.5 s on and 0.5 s off at full brightness, then the old brightness (`FlashCommand.kt` at fmd-android 39b8e003) | `--system-talk-name=org.freedesktop.login1` | built; checked on the phone 2026-12-16 (ten blinks from the Flatpak, brightness 0 again afterwards) |
 | `stats` | addresses and Wi-Fi scan from NetworkManager ([below](#networks-and-devices-nearby)); answers only by SMS | `--system-talk-name=org.freedesktop.NetworkManager` | built; not yet checked on the phone (#78) |
@@ -117,9 +117,16 @@ D-Bus policy of 1.50.0)[^nm]:
 
 - Addresses: `AddressData` of the `Ip4Config` (else `Ip6Config`, without
   link-local ones) of each activated connection of type Wi-Fi, cable,
-  VPN, WireGuard, tun or mobile. Loopback and bridges are left out.
+  Bluetooth (tethering), VPN, WireGuard, tun or mobile. Any other type
+  (bridge, VLAN, bond, ...) counts only with `Default` or `Default6`,
+  that is while it owns the default route (#95): a desktop's bridge
+  that holds the address does, loopback and a container's bridge do not.
 - Networks: `RequestScan` on each Wi-Fi device, then up to 10 s until
-  `LastScan` changes, then `AccessPoints`. When the scan is refused,
+  `LastScan` changes, then `AccessPoints`. `LastScan` is -1 before the
+  very first scan of a device, and NetworkManager then sets it when that
+  scan begins and again when it ends (`_scan_notify_is_scanning()` in
+  `nm-device-wifi.c`), so from -1 the second change counts (#95). When
+  the scan is refused,
   the list NetworkManager already has is answered. It refuses a scan
   while the device is unavailable, and polkit decides by the action
   `org.freedesktop.NetworkManager.wifi.scan`: yes for a local session,
@@ -129,6 +136,17 @@ D-Bus policy of 1.50.0)[^nm]:
 BlueZ (`reperio/platform/bluez.py`; documentation, D-Bus policy and
 `src/adapter.c` of 5.79)[^bluez]:
 
+- On or off is the adapter's `Powered`, for `bluetooth` and
+  `bluetoothscan` alike (#95): airplane mode can be off and the adapter
+  too (`AutoEnable=false`, `bluetoothctl power off`). Without an adapter
+  Bluetooth is off in airplane mode, which makes some adapters vanish,
+  and otherwise there is none, which the answer says. Without BlueZ the
+  airplane mode alone decides.
+- `bluetooth on` ends airplane mode and sets `Powered`. BlueZ also turns
+  the adapter on by itself when the radio is unblocked
+  (`btd_adapter_restore_powered()`), and answers `Busy` meanwhile, so
+  it is tried for up to 10 s; an adapter still off then is a failure,
+  not "Bluetooth is on.".
 - `StartDiscovery` on each powered adapter, 12 s, then
   `GetManagedObjects`, then `StopDiscovery`. It is stopped also when
   the start gave no answer in time: BlueZ may carry it out later, and
@@ -501,6 +519,6 @@ desktop too.
 [^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
 [^wake-windows]: Measured on the owner's phone for ATL: `suspend_stats`, the inhibitor and `timerfd_create`.
 [^nm]: `introspection/*.xml`, `src/core/org.freedesktop.NetworkManager.conf`, `data/org.freedesktop.NetworkManager.policy.in.in` and `src/core/devices/wifi/nm-device-wifi.c` in NetworkManager 1.50.0.
-[^bluez]: `doc/org.bluez.Adapter.rst`, `doc/org.bluez.Device.rst`, `src/bluetooth.conf` and `src/adapter.c` (`start_discovery`, `discovery_cleanup`) in BlueZ 5.79.
+[^bluez]: `doc/org.bluez.Adapter.rst`, `doc/org.bluez.Device.rst`, `src/bluetooth.conf` and `src/adapter.c` (`start_discovery`, `discovery_cleanup`, `property_set_mode`, `btd_adapter_restore_powered`) and `src/rfkill.c` in BlueZ 5.79.
 [^sandbox]: UnifiedPush, "Sandbox Linux apps": a Flatpak app owns its own id without `--own-name`.
 [^fmd-up]: `UnifiedPushService.kt` in FMD Android: `onNewEndpoint` uploads the endpoint, `onUnregistered` uploads `""`, `onMessage` downloads the commands.

@@ -9,7 +9,7 @@ from reperio.device.commands import TextAnswer
 
 @dataclass(frozen=True)
 class Address:
-    link: str     # "wifi", "ethernet", "vpn" or "mobile"
+    link: str     # "wifi", "ethernet", "bluetooth", "vpn", "mobile", "other"
     address: str
 
 
