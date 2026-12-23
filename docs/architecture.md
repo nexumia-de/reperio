@@ -369,7 +369,13 @@ to pytest (`scripts/check.sh tests/test_wire.py`). Tests that did not run
 are listed at the end with the reason. Runs side by side in one checkout
 work: one at a time prepares `.phosh-toolkit/`, installs the apt packages
 and prepares `.check-venv/`, under locks on these two folders. Runs in
-two checkouts can still meet at apt's own lock. Shared description:
+two checkouts can still meet at apt's own lock. The tests run through the
+pinned toolkit's `scripts/test-session.sh`: own session bus, virtual
+display and an empty private `XDG_RUNTIME_DIR`, so the command can also
+run inside a desktop or Phosh session. Never call `dbus-run-session`
+alone there
+([why](../../phosh-toolkit/docs/check-command.md#the-session-of-the-tests)).
+Shared description:
 [check command](../../phosh-toolkit/docs/check-command.md).
 
 | Level | What |
