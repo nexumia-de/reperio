@@ -4,8 +4,9 @@ the loop's lock, so that no check runs beside it. With a session bus it also run
 setting (device/wakeup/unifiedpush/push.py) and is the handler of the
 UnifiedPush connector the application exports. While an account is set
 up it runs the commands by SMS too, when the user turned them on
-(device/sms/service.py). Listeners are called on the GLib main loop
-whenever the state changes."""
+(device/sms/service.py), and checks for commands whenever the phone
+wakes from suspend (platform/sleep.py). Listeners are called on the GLib
+main loop whenever the state changes."""
 import logging
 
 from gi.repository import GLib
@@ -22,6 +23,7 @@ from reperio.device.state import State
 from reperio.fmd.account import Account
 from reperio.fmd.api import Api
 from reperio.fmd.keys import KeyStore
+from reperio.platform.sleep import SleepWatch
 from reperio.setup import autostart
 from reperio.setup import config as setup_config
 from reperio.setup import push_config, sms_config
@@ -35,7 +37,8 @@ class Client:
                  state_path=None, service_cls=Service, home=None,
                  bus=None, service_name=None, push_store=None,
                  push_cls=Push, ring_changed=None,
-                 sms_store=None, sms_cls=SmsCommands):
+                 sms_store=None, sms_cls=SmsCommands,
+                 sleep_cls=SleepWatch):
         self._store = store or setup_config.store()
         self._keys = keys or KeyStore()
         self._registry = registry
@@ -55,6 +58,8 @@ class Client:
         self._sms_cls = sms_cls
         self._sms_config = None
         self._sms = None
+        self._sleep_cls = sleep_cls
+        self._sleep = None
 
     def connect(self, listener):
         self._listeners.append(listener)
@@ -97,6 +102,8 @@ class Client:
         self.service = self._service_cls(account, registry, State(path),
                                          notify=self._changed)
         self.service.start()
+        self._sleep = self._sleep_cls(self.service.resumed)
+        self._sleep.start()
         self._start_push(account)
         self._apply_sms(self.sms_config())
         if not autostart.enabled(self._home):
@@ -210,6 +217,9 @@ class Client:
         push, self.push = self.push, None
         config, self.config = self.config, None
         self._stop_sms()
+        sleep, self._sleep = self._sleep, None
+        if sleep is not None:
+            sleep.stop()
         autostart.disable(self._home)
         self._store.save(AccountConfig())
 

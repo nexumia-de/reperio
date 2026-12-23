@@ -6,7 +6,7 @@ from gi.repository import Adw, GObject, Gtk
 
 from phosh_toolkit import style
 
-from reperio.device.wakeup.unifiedpush.summary import POLLING
+from reperio.device.wakeup.unifiedpush.summary import POLLING, with_sleep
 from reperio.setup.config import server_label
 from reperio.ui.sms_group import SmsGroup
 from reperio.ui.text import escape
@@ -91,10 +91,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._autostart.set_subtitle(
             "Yes" if self._client.autostart_enabled() else "No")
         if push is None:
-            self.instant.set_description(POLLING)
+            self.instant.set_description(with_sleep(POLLING))
             return
         summary = push.summary()
-        self.instant.set_description(escape(summary.effect))
+        self.instant.set_description(
+            escape(with_sleep(summary.effect)))
         self._service.set_subtitle(escape(summary.service))
         self._server.set_subtitle(escape(summary.server))
         self._server.set_visible(bool(summary.server))

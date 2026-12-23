@@ -65,7 +65,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
 | `device/follow_ups.py` | runs what a command still does after its `run()` returned, beside the cycle |
 | `device/state.py` | the last accepted command time in a small JSON file |
-| `device/wakeup/` | `poll.py` and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
+| `device/wakeup/` | `poll.py`, `resume.py` (the tries after a suspend) and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
@@ -165,6 +165,16 @@ during that check runs one more check after it. Checks of the poller
 and of wakes are serialised by the loop's lock. After each good check
 `Service.after_check` lets the Push setting retry a failed upload of
 the push URL.
+
+When the phone wakes from suspend, `platform/sleep.py` calls
+`Service.resumed()`: a check in a thread of its own, tried again for
+about a minute while the network comes back
+([why](linux-mapping.md#suspend)). Another suspend starts the tries anew.
+After a refused login (`Forbidden`, `Locked`) the poller and waking check
+nothing for one shared pause: 11 minutes, then 20, then 30 per refusal in
+a row, on a clock that goes on during suspend. So a phone that wakes often
+keeps the account locked no longer than one that stays awake. A check that
+worked ends the pause; a push and the user's own check do not wait for it.
 
 ## Answers after the cycle
 

@@ -105,7 +105,9 @@ preferences.
 - **Instant Commands**: the description states the effect
   (`device/wakeup/unifiedpush/summary.py`), e.g. "Commands arrive at
   once" or "No push service is installed. Commands arrive within 5
-  minutes"; **Push Service** combo row without subtitle (Automatic,
+  minutes", followed by "While the phone sleeps, commands may not
+  arrive until it wakes up" ([why](linux-mapping.md#suspend));
+  **Push Service** combo row without subtitle (Automatic,
   each distributor, Off, [push setting](linux-mapping.md#push-setting));
   **Details** expander with `.property` rows Service in Use, Push
   Server, Registration and Starts at Login.
