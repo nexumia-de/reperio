@@ -5,6 +5,9 @@ which the client reads (reperio.client), and without an account on
 whether somebody may send commands by SMS; opening a window asks a
 locked keyring again. The window action `win.preferences` opens the
 preferences, where Sign Out and Delete Account are."""
+import threading
+from functools import partial
+
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from phosh_toolkit.widgets import loading_page
@@ -105,8 +108,12 @@ class Window(Adw.ApplicationWindow):
         return welcome
 
     def _push_account(self, hosted):
-        page = AccountPage(hosted, self._client.sign_in)
+        left = threading.Event()
+        page = AccountPage(hosted, partial(self._client.sign_in, left))
         page.connect("done", self._account_done)
+        # Back, or the window closed: a sign-in that still waits for a
+        # Sign Out is given up.
+        page.connect("unrealize", lambda *_: left.set())
         self._nav.push(page)
 
     def _account_done(self, _page, config):

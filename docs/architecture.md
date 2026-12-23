@@ -311,6 +311,8 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   the account form calls in its own worker, waits for that before it asks
   the server or stores anything; the form shows its spinner meanwhile.
   Otherwise the old sign-out removes the new account's keys (issue #101).
+  Leaving the form or closing the window during that wait gives the
+  sign-in up; one that already talks to the server goes on.
 - A registration whose distributor is not running at Sign Out stays in
   `push.json` as still to end, and `Client` tries again without an
   account ([UnifiedPush](linux-mapping.md#unifiedpush-on-the-phone)).

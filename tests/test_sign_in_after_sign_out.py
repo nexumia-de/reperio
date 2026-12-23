@@ -44,10 +44,12 @@ def window(rig, monkeypatch):  # noqa: F811
     window = window_module.Window(
         None, store=setup_config.store(rig.folder / "account.json"),
         keys=rig.client.keys, client=rig.client)
-    window.signed_in = 0
+    window.signed_in, window.forms = 0, []
     wait_for(lambda: shown(window, "ready"))
     yield window
     rig.distributor.let_go()
+    # Before connect.connect is the real one again.
+    wait_for(lambda: not any(form._busy for form in window.forms))
     window.destroy()
 
 
@@ -56,13 +58,15 @@ def shown(window, tag):
     return page if page.get_tag() == tag else None
 
 
-def sign_in(window):
+def sign_in(window, username="bob"):
     window._push_account(True)
     page = shown(window, "account")
-    page._username.set_text("bob")
+    page._username.set_text(username)
     page._passphrase.set_text("pass")
     page._repeat.set_text("pass")
     page._submit()
+    window.forms.append(page)
+    return page
 
 
 def works_after_a_restart(rig, old):  # noqa: F811
@@ -132,3 +136,44 @@ def test_sign_in_after_a_finished_sign_out(window, rig):  # noqa: F811
     sign_in(window)
     wait_for(lambda: shown(window, "ready"))
     works_after_a_restart(rig, old)
+
+
+def test_a_form_that_was_left_does_not_sign_in_later(window, rig):  # noqa: F811
+    """Back while the sign-in waits gives it up at once: only the form
+    submitted last signs in, not both with their keys mixed up."""
+    old = rig.store.load().token
+    window.present()
+    rig.distributor.hold()
+    window.sign_out()
+    wait_for(lambda: rig.unregistered() == [old])
+    # More forms than phosh_toolkit.tasks has workers: a waiting one must
+    # not keep its worker.
+    for _ in range(8):
+        left = sign_in(window, "alice")
+        window._nav.pop()
+        wait_for(lambda: left.get_root() is None and not left._busy)
+    sign_in(window)
+    settle()
+    assert window.signed_in == 0
+
+    rig.distributor.let_go()
+    wait_for(lambda: shown(window, "ready"))
+    settle()
+    assert window.signed_in == 1
+    works_after_a_restart(rig, old)
+
+
+def test_a_closed_window_does_not_sign_in_later(window, rig):  # noqa: F811
+    """Without its window nobody would save the account it created."""
+    window.present()
+    rig.distributor.hold()
+    window.sign_out()
+    wait_for(lambda: rig.unregistered())
+    form = sign_in(window)
+    window.close()
+    wait_for(lambda: not form._busy)
+    rig.distributor.let_go()
+    wait_for(lambda: all(f.done() for f in rig.client._sign_outs))
+    settle()
+    assert window.signed_in == 0
+    assert KeyStore(rig.keyring).master_key() is None

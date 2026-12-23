@@ -28,6 +28,7 @@ from reperio.device.wakeup.unifiedpush.push import Push
 from reperio.device.state import State
 from reperio.fmd.account import Account
 from reperio.fmd.api import Api
+from reperio.fmd.errors import Cancelled
 from reperio.fmd.keys import KeyStore
 from reperio.platform.sleep import SleepWatch
 from reperio.setup import autostart, connect
@@ -37,6 +38,8 @@ from reperio.setup.config import AccountConfig
 from reperio.sms_runner import SmsRunner
 
 log = logging.getLogger(__name__)
+
+LEFT_CHECK = 0.2    # seconds between looks whether a sign-in was given up
 
 
 class Client:
@@ -275,14 +278,20 @@ class Client:
         for done in waiting:
             done(self.config)
 
-    def sign_in(self, *args):
+    def sign_in(self, left, *args):
         """connect.connect() with the client's own keys: those the
         keyring refuses are only in that object's memory. Blocks (worker
         thread), first until a Sign Out still running is over: it would
         remove the new keys and use them for the old account (issue
         #101). That can take as long as the keyring's password prompt
-        stays open."""
-        futures.wait(self._sign_outs)
+        stays open; when `left` (a threading.Event) is set meanwhile,
+        because nobody waits for the result any more, it raises
+        Cancelled and frees the worker, one of a few."""
+        waiting = self._sign_outs
+        while waiting and not left.is_set():
+            waiting = futures.wait(waiting, timeout=LEFT_CHECK).not_done
+        if left.is_set():
+            raise Cancelled("the form was left")
         return connect.connect(*args, keys=self.keys)
 
     def log_out(self, done=None):
