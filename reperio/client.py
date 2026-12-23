@@ -142,11 +142,14 @@ class Client:
         def upload(url):
             with service.loop.lock:
                 account.call(account.api.set_push_url, url)
-        self.push = self._push_cls(
-            self._bus, self._service_name, upload, service.wake,
-            self._push_store or push_config.store(), notify=self._changed)
+        self.push = self._make_push(upload, service.wake)
         service.after_check = self.push.sync
         self.push.start()
+
+    def _make_push(self, upload, wake):
+        return self._push_cls(
+            self._bus, self._service_name, upload, wake,
+            self._push_store or push_config.store(), notify=self._changed)
 
     # Commands by SMS
 
@@ -257,7 +260,8 @@ class Client:
     def log_out(self, done=None):
         """Stop, forget the account here and revoke its session on the
         server (worker thread). Commands by SMS go on; without them the
-        autostart entry is removed."""
+        autostart entry is removed. When nothing ran (locked keyring),
+        the push registration of an earlier run is ended too."""
         service, self.service = self.service, None
         push, self.push = self.push, None
         config, self.config = self.config, None
@@ -275,7 +279,14 @@ class Client:
             log.warning("the account file could not be emptied: %s",
                         type(error).__name__)
 
+        saved_push = None
+        if service is None and self._bus is not None:
+            saved_push = self._make_push(None, None)
+
         def work():
+            if saved_push is not None:
+                # First: removing the keys may wait for a password prompt.
+                saved_push.forget_here()
             if service is not None:
                 service.stop()
                 if push is not None:

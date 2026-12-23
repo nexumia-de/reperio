@@ -14,11 +14,12 @@ from phosh_toolkit.keyring import KeyringUnavailable  # noqa: E402
 from private_bus import wait_for  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
+from reperio.device.wakeup.unifiedpush import distributor  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.platform.keyring_notice import (  # noqa: E402
     BY_SMS, ID, KeyringNotice, NOT_AT_ALL)
 from reperio.setup import config as setup_config  # noqa: E402
-from reperio.setup import sms_config  # noqa: E402
+from reperio.setup import push_config, sms_config  # noqa: E402
 
 CONFIG = setup_config.AccountConfig("https://fmd.example.org", "alice")
 
@@ -171,6 +172,63 @@ def test_sign_out_during_the_prompt_starts_nothing(client, keyring):
     wait_for(lambda: later)
     assert client.service is None and not client.needed
     assert keyring.values == {}
+
+
+@pytest.fixture
+def push(tmp_path, monkeypatch):
+    """The registration an earlier run left in push.json; `calls` are the
+    Unregister calls the distributor got."""
+    store = push_config.store(tmp_path / "push.json")
+    store.save(push_config.PushConfig(
+        distributor="org.unifiedpush.Distributor.kde", token="token",
+        endpoint="https://push.example.org/up"))
+    calls = []
+    monkeypatch.setattr(distributor, "unregister",
+                        lambda _bus, name, token: calls.append((name, token)))
+    return type("PushRig", (), {"store": store, "calls": calls})()
+
+
+def test_sign_out_while_locked_ends_the_push_registration(
+        client, keyring, push):
+    client._bus, client._push_store = object(), push.store
+    read(client)
+    assert client.locked and client.push is None
+    order = []
+    client.keys.clear = lambda: order.append(list(push.calls))
+    done = []
+    client.log_out(lambda: done.append(True))
+    wait_for(lambda: done)
+    unregister = ("org.unifiedpush.Distributor.kde", "token")
+    assert push.calls == [unregister]
+    # Before the keys, whose removal can wait for a password prompt.
+    assert order == [[unregister]]
+    assert push.store.load() == push_config.PushConfig()
+
+
+def test_sign_out_during_the_prompt_ends_the_push_registration(
+        client, keyring, push):
+    client._bus, client._push_store = object(), push.store
+    keyring.answer.clear()
+    client.start_saved()
+    wait_for(lambda: keyring.prompts == 1)
+    done = []
+    client.log_out(lambda: done.append(True))
+    wait_for(lambda: push.calls)
+    keyring.answer.set()
+    wait_for(lambda: done)
+    assert push.store.load() == push_config.PushConfig()
+
+
+def test_sign_out_while_locked_keeps_the_push_choice(client, push):
+    config = push.store.load()
+    config.choice = config.distributor
+    push.store.save(config)
+    client._bus, client._push_store = object(), push.store
+    read(client)
+    done = []
+    client.log_out(lambda: done.append(True))
+    wait_for(lambda: done)
+    assert push.store.load() == push_config.PushConfig(config.choice)
 
 
 def test_refused_store_is_session_only(client, keyring):

@@ -92,6 +92,15 @@ class Push:
             self._save()
             self._upload()
 
+    def forget_here(self):
+        """forget() without the server, for a log out without the
+        account's keys; needs no start() before. The server keeps the
+        push URL, which leads nowhere once the distributor ended it."""
+        self.stop()
+        with self._work:
+            self._unregister_current()
+            self._save()
+
     # The setting
 
     @property

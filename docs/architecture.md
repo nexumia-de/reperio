@@ -299,6 +299,12 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   answer it, and the account would be called deleted while it exists.
   The message then points to Sign Out. While the keyring is locked no
   service runs and the server cannot be asked: `KeyringUnavailable`.
+- `Client.log_out()` while no service runs (locked keyring) ends the push
+  registration of the earlier run from `push.json`
+  (`Push.forget_here()`), before it touches the keys, whose removal may
+  open the password prompt. The server keeps the push URL, which cannot
+  be cleared without the keys. When the prompt is dismissed, the keys
+  stay in the keyring and nothing says so yet (issue #99).
 - Errors for the user are `AccountError` (invalid username, passphrase
   that is not Unicode text, account of an incompatible client, master
   key that does not open, not logged in). They are raised outside the
