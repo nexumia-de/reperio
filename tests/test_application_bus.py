@@ -4,14 +4,11 @@ exports the UnifiedPush connector and applies the kept style, and what
 account (in a child
 process on a private bus, so that Gio's session bus is that one and the
 XDG folders are the test's)."""
-import os
-import subprocess
-import sys
-
 import pytest
 
 pytest.importorskip("gi")
 
+from app_child import run_child  # noqa: E402
 from private_bus import bus_address  # noqa: E402,F401
 from reperio import APP_ID  # noqa: E402
 from reperio.setup import appearance  # noqa: E402
@@ -121,17 +118,6 @@ GLib.timeout_add(1500, lambda: (print("alive"), sys.stdout.flush(),
 application.Application().run(["reperio", "--service"])
 print("ended")
 """
-
-
-def run_child(code, bus, folder):
-    env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=bus,
-               XDG_CONFIG_HOME=str(folder), XDG_DATA_HOME=str(folder),
-               GSETTINGS_BACKEND="memory",
-               PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
-    out = subprocess.run([sys.executable, "-c", code], env=env,
-                         capture_output=True, text=True, timeout=60)
-    assert out.returncode == 0, out.stderr[-2000:]
-    return out.stdout
 
 
 def test_connector_is_exported_on_register(bus_address, tmp_path):  # noqa: F811

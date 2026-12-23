@@ -6,14 +6,18 @@ stop it. When the
 keyring stays locked at login, the process stays and says so. The
 UnifiedPush connector is exported while the app registers on the
 session bus, before it owns its name, so a distributor that starts the
-app by D-Bus activation finds it (data/de.nexumia.Reperio.service)."""
+app by D-Bus activation finds it (data/de.nexumia.Reperio.service).
+The first window after an update says what is new."""
+from pathlib import Path
+
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from phosh_toolkit import feedback, release_notes, style  # noqa: E402
+from phosh_toolkit import (  # noqa: E402
+    feedback, release_notes, style, whats_new)
 
 from reperio import APP_NAME, REPO, app_id, is_devel, version_label  # noqa: E402
 from reperio.client import Client  # noqa: E402
@@ -25,6 +29,10 @@ from reperio.ui.style import load_css  # noqa: E402
 from reperio.ui.window import Window  # noqa: E402
 
 SUPPORT_URL = "https://liberapay.com/suitably"
+# The release notes for a run from the source tree; the installed app
+# reads those of its own id.
+SOURCE_METAINFO = (Path(__file__).resolve().parent.parent / "data"
+                   / "de.nexumia.Reperio.metainfo.xml")
 
 
 class Application(Adw.Application):
@@ -36,6 +44,7 @@ class Application(Adw.Application):
                              "Run without a window until stopped", None)
         self._held = False
         self.client = None
+        self.whats_new = None
         self._quiet_start = False
         self._bus = None
         self._connector_ids = []
@@ -82,6 +91,7 @@ class Application(Adw.Application):
         self.set_accels_for_action("win.preferences", ["<Control>comma"])
         feedback.install(self, repo=REPO, app_name=APP_NAME,
                          version=version_label())
+        self.whats_new = whats_new.install(self, source=SOURCE_METAINFO)
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", self._show_about)
         self.add_action(about)
@@ -103,6 +113,8 @@ class Application(Adw.Application):
             if is_devel():
                 window.add_css_class("devel")
         window.present()
+        # Shows its toast once, on the first start after an update.
+        self.whats_new.announce(window.add_toast)
 
     def _client_changed(self):
         # Keep the process (and the device client) alive without a
@@ -132,5 +144,6 @@ class Application(Adw.Application):
             license_type=Gtk.License.GPL_3_0,
         )
         dialog.add_link("Support Development", SUPPORT_URL)
-        release_notes.add_to(dialog, self.get_application_id(), source=None)
+        release_notes.add_to(dialog, self.get_application_id(),
+                             source=SOURCE_METAINFO)
         dialog.present(self.props.active_window)
