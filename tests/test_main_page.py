@@ -56,6 +56,7 @@ class Client:
         self.service = service
         self.push = None
         self.config = CONFIG
+        self.locked = self.session_only = False
         self.sms = SmsConfig()
         self.sms_modem_present = None
         self.autostart = autostart
