@@ -65,6 +65,7 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Preferences", "win.preferences")
         menu.append("Report a Problem…", "app.report-problem")
+        menu.append("What's New", "app.whats-new")
         menu.append("About Find My Device", "app.about")
         return Gtk.MenuButton(icon_name="open-menu-symbolic",
                               menu_model=menu, tooltip_text="Main Menu")
@@ -106,8 +107,11 @@ class Window(Adw.ApplicationWindow):
         welcome.connect("own-server", lambda *_: self._push_account(False))
         return welcome
 
+    def add_toast(self, toast):
+        self._toasts.add_toast(toast)
+
     def _toast(self, _page, text):
-        self._toasts.add_toast(Adw.Toast(title=text))
+        self.add_toast(Adw.Toast(title=text))
 
     def _push_account(self, hosted):
         left = threading.Event()
@@ -122,7 +126,7 @@ class Window(Adw.ApplicationWindow):
         try:
             self._client.set_up(config)
         except OSError:
-            self._toasts.add_toast(Adw.Toast(
+            self.add_toast(Adw.Toast(
                 title="The account could not be saved on this phone"))
             return
         if self._preferences is not None:
@@ -202,5 +206,5 @@ class Window(Adw.ApplicationWindow):
                 delete_account.failed(preferences, error)
                 return
             self._account_gone()
-            self._toasts.add_toast(Adw.Toast(title="Account deleted"))
+            self.add_toast(Adw.Toast(title="Account deleted"))
         self._client.delete_account(finished)

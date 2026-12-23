@@ -1,9 +1,9 @@
 ---
 type: Design
 title: Reperio visual design
-description: Reperio's accent colour, the setup pages, the main page (headline state, banners, commands) and the preferences; the rest follows the toolkit's design guideline.
+description: Reperio's accent colour, the setup pages, the main page (headline state, banners, commands), what is new after an update and the preferences; the rest follows the toolkit's design guideline.
 tags: [design, accent, ui]
-generated: { by: claude-code/2.1.347, at: 2026-12-17T12:00:00Z }
+generated: { by: claude-code/2.1.357, at: 2026-12-23T10:20:00Z }
 ---
 
 # Accent colour
@@ -65,7 +65,8 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 by SMS, after the toolkit's
 [page composition](../../phosh-toolkit/docs/design.md) rules. Header
 "Find My Device"; the main menu has **Preferences** (Ctrl+,), **Report
-a Problem…** and **About Find My Device**. Top to bottom:
+a Problem…**, **What's New** ([below](#after-an-update)) and **About Find
+My Device**. Top to bottom:
 
 1. **Banners** (`AdwBanner`, only for lasting problems): "The keyring
    could not be unlocked" with **Unlock** (opens the keyring's password
@@ -126,6 +127,17 @@ a Problem…** and **About Find My Device**. Top to bottom:
 
 No bottom bar: the page has no frequent action. Sign Out and Delete
 Account are in the preferences.
+
+# After an update
+
+The first window after an update that brought a feature shows the toast
+"Updated to 0.5" with the button **What's New** for 10 seconds. It opens
+the notes of the missed releases, as does **What's New** in the main menu
+above About, which lists the last five when none is new. The rules are the
+toolkit's (`whats_new`,
+[after an update](../../phosh-toolkit/docs/shared-connection.md#after-an-update-whats_new)).
+The start at login (`--service`) opens no window and leaves the toast for
+the first window opened later.
 
 # Preferences
 

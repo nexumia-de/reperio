@@ -4,7 +4,7 @@ title: Proposed architecture
 description: How Reperio is cut - a protocol core without GTK, a device service that runs commands, a GTK window for setup and state, later a controller - with module jobs, secrets and tests. A proposal, no code exists.
 tags: [architecture, design, modules, testing]
 status: draft
-generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/2.1.357, at: 2026-12-23T10:20:00Z }
 ---
 
 # Summary
@@ -36,9 +36,10 @@ The stable app id is `reperio.APP_ID`. At run time the app uses
 `de.nexumia.Reperio.Devel` in the nightly build, or the stable id
 outside a Flatpak. It is the `GApplication` id (the only bus name the
 `.Devel` sandbox may own), the UnifiedPush connector's service name, the
-icon and release notes in the About dialog and the autostart entry; the
-nightly window gets the `devel` style class. Settings, data and keyring
-entries keep `APP_ID`; inside a Flatpak they are separate per app id
+icon and release notes in the About dialog and in What's New, the folder
+of `whats-new.json` (data dir, the last version the user has had) and the
+autostart entry; the nightly window gets the `devel` style class. Settings,
+other data and keyring entries keep `APP_ID`; inside a Flatpak they are separate per app id
 anyway. The manifest installs the files in `data/`, named after the
 stable id, under `${FLATPAK_ID}` and rewrites the id in the desktop
 file, metainfo and D-Bus service file when `PROFILE=development`, as in

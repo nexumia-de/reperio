@@ -4,7 +4,7 @@
 repos:
   - repo: https://github.com/nexumia-de/phosh-toolkit
     # The commit of the toolkit tag the app's workflows pin.
-    rev: c63e23fa5584613dcce7eca03afb8b955f701f81  # frozen: v0.20.0
+    rev: f4227c0445f41b75c6f410ee99908e3804f85457  # frozen: v0.21.0
     hooks:
       - id: phosh-metadata
       - id: phosh-changelog
