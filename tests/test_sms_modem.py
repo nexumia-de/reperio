@@ -90,9 +90,13 @@ def test_sms_in_parts_is_followed_until_it_is_whole(rig, manager):
 
 
 def test_parts_that_never_come_leave_nothing_behind(rig, manager, caplog):
+    caplog.set_level(logging.INFO)
     path = manager.add(State=2, PduType=1, Number=NUMBER, Text="",
                        Timestamp=WHEN)
-    wait_for(lambda: path in rig.modem._readers)
+    # Not only until the reader exists: an SMS deleted before its first
+    # look is "gone", which is test_sms_that_is_already_gone.
+    wait_for(lambda: "after it was announced" in caplog.text)
+    assert path in rig.modem._readers
     manager.delete(path)
     wait_for(lambda: not rig.modem._readers)
     assert rig.got == []
