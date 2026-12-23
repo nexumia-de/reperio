@@ -61,6 +61,12 @@ class KeyStore:
         return any(self._keyring.session_only(kind)
                    for kind in (MASTER_KEY, PASSWORD_KEY))
 
+    def none_taken(self):
+        """Whether the keyring took neither key: what it has, if
+        anything, is not from the last save()."""
+        return all(self._keyring.session_only(kind)
+                   for kind in (MASTER_KEY, PASSWORD_KEY))
+
     def clear(self):
         """Remove both keys; whether both are gone from the keyring. A
         locked keyring can refuse, after its password prompt was

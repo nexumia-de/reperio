@@ -310,7 +310,9 @@ class Client:
             sleep.stop()
         if not self._sms.active:
             autostart.disable(self._home)
-        self._saved.forget(keys_left=True)      # until they are gone
+        # Keys the keyring never took cannot be left there.
+        in_keyring = self._saved.in_keyring
+        self._saved.forget(keys_left=in_keyring)    # until they are gone
 
         saved_push = None
         if service is None and self._bus is not None:
@@ -331,7 +333,7 @@ class Client:
                                self.keys).logout()
             else:
                 gone = self.keys.clear()
-            self._saved.forget(keys_left=not gone)
+            self._saved.forget(keys_left=in_keyring and not gone)
         self._clear_keys(work, done)
 
     def _clear_keys(self, work, done):

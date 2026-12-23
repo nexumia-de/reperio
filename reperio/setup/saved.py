@@ -37,10 +37,12 @@ class SavedAccount:
         """After a sign-in, which has given the keyring the keys. Raises
         OSError."""
         refused = self._keys.session_only()
-        # Keys the keyring took have replaced those left there.
+        # Keys the keyring took have replaced those left there. One it
+        # took without the other is of no use and stays there, too.
         self._store.save(replace(
             config, session_only=refused,
-            keys_left=refused and self.keys_left))
+            keys_left=refused and (self.keys_left
+                                   or not self._keys.none_taken())))
 
     @property
     def keys_left(self):
@@ -48,10 +50,17 @@ class SavedAccount:
         the keyring. Does not ask the keyring."""
         return self._store.load().keys_left
 
+    @property
+    def in_keyring(self):
+        """Whether the keyring may have keys, the saved account's or
+        those left there. Does not ask the keyring."""
+        config = self._store.load()
+        return config.keys_left or not config.session_only
+
     def forget(self, keys_left):
-        """Empty the account file. Call it with True before the keys are
-        removed: the process can end while that waits for the password
-        prompt."""
+        """Empty the account file. Call it before the keys are removed,
+        with whether the keyring may have any (`in_keyring`): the process
+        can end while that waits for the password prompt."""
         try:
             self._store.save(AccountConfig(keys_left=keys_left))
         except OSError as error:

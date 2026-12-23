@@ -195,6 +195,35 @@ def test_no_start_runs_a_new_account_with_the_old_keys(rig, noted):
     assert KeyStore(rig.keyring).master_key() == OLD[0]
 
 
+def test_sign_out_of_keys_the_keyring_never_took_leaves_none(rig):
+    """As without a keyring service, where Remove could never succeed."""
+    rig.keyring.values.clear()
+    rig.store.save(AccountConfig())
+    rig.start()
+    rig.keyring.refuse_store = rig.keyring.portal = True
+    rig.sign_in()
+    rig.sign_out()
+    assert not rig.client.keys_left
+    assert rig.store.load() == AccountConfig()
+
+
+def test_one_key_taken_is_noted(rig):
+    """The prompt for the first key dismissed, that for the second not."""
+    rig.keyring.values.clear()
+    rig.store.save(AccountConfig())
+    rig.start()
+    rig.keyring.refuse_store = True
+    rig.client.keys.save(*NEW)
+    rig.keyring.refuse_store = False
+    rig.client.keys.save_password_key(NEW[1])
+    rig.client.set_up(BOB)
+    assert rig.client.session_only
+    rig.start()
+    assert rig.client.config is None and rig.client.keys_left
+    rig.keyring.locked = False
+    assert rig.remove() is True and rig.keyring.values == {}
+
+
 def test_sign_in_waits_for_the_removal(rig, monkeypatch):
     """Otherwise it could take the new keys."""
     import threading

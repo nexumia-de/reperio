@@ -319,7 +319,10 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   the account as `session_only`, and the next start takes it for no
   account without reading the keyring: keys there belong to an earlier
   account. That covers keys left by versions without the `keys_left` note
-  too, though nothing says those are there.
+  too, though nothing says those are there. Signing out of such an account
+  notes `keys_left` only when the keyring took one of its keys or the note
+  was there before: without a keyring service the banner would otherwise
+  stay for good.
 - Sign Out empties the window at once, but its worker can go on: for up
   to 10 s per call to the distributor, for the server's timeouts, and as
   long as the keyring's password prompt is open. `Client.sign_in()`, which
