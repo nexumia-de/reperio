@@ -1,5 +1,5 @@
-"""Closed pages and dialogs are freed (issue #112): each is opened in a
-shown window over a real Client with fakes, closed as the user does, and
+"""Closed pages and dialogs are freed (issue #112), closed windows too
+(#113): each is opened in a shown window over a real Client with fakes, closed as the user does, and
 then nothing may hold it. Answers that come after that find no widgets
 and must not fail. What this does not show: the memory of a phone, the
 GTK of the GNOME runtime. Needs a display."""
@@ -73,13 +73,28 @@ class Rig:
             push_store=push_config.store(tmp_path / "push.json"),
             sms_store=sms_config.store(tmp_path / "sms.json"),
             sms_cls=FakeSms, sleep_cls=FakeSleep)
+        self._appearance = appearance.store(tmp_path / "appearance.json")
+        self.open_window()
+        assert isinstance(self.page, WelcomePage)
+
+    def open_window(self):
+        """Another window over the same client, as the app opens it after
+        the last one was closed."""
         self.window = window_module.Window(
-            None, client=self.client,
-            appearance=appearance.store(tmp_path / "appearance.json"))
+            None, client=self.client, appearance=self._appearance)
         self.window.present()
         self.nav = self.window._nav
-        wait_for(lambda: isinstance(self.page, WelcomePage))
+        wait_for(lambda: isinstance(self.page, (WelcomePage, ReadyPage)))
         wait_for(self.page.get_mapped)
+
+    def close_window(self):
+        """As the user does; returns weak references to the window and the
+        app's widgets in it."""
+        window, self.window, self.nav = self.window, None, None
+        refs = parts(window)
+        window.close()
+        assert not window.get_realized()
+        return refs
 
     @property
     def page(self):
@@ -111,7 +126,8 @@ def rig(tmp_path):
     Adw.init()
     rig = Rig(tmp_path)
     yield rig
-    rig.window.destroy()
+    if rig.window is not None:
+        rig.window.destroy()
 
 
 def wait(seconds):
@@ -382,3 +398,117 @@ def test_delete_account_ends_after_its_preferences(rig, monkeypatch, error):
     else:
         alert = opened(rig.window.get_visible_dialog())
         assert alert.get_heading() == "Account Not Deleted"
+
+
+# Windows
+
+def on_welcome(rig):
+    pass
+
+
+def on_account_form(rig):
+    account_form(rig, "hosted")
+    wait(0.4)       # it slides in
+
+
+def on_main_page(rig):
+    if rig.client.config is None:
+        rig.sign_in()
+
+
+def after_preferences(rig):
+    close(rig.preferences())
+
+
+@pytest.mark.parametrize("use", [on_welcome, on_account_form, on_main_page,
+                                 after_preferences],
+                         ids=lambda f: f.__name__)
+def test_closed_windows_are_freed(rig, use):
+    """The client runs on and outlives them."""
+    refs = []
+    for _ in range(TIMES):
+        use(rig)
+        refs += rig.close_window()
+        rig.open_window()
+    assert not left(refs)
+    refs = rig.close_window()
+    assert not left(refs)
+    assert not rig.client._listeners
+
+
+def test_a_window_destroyed_under_its_preferences_is_freed(rig):
+    dialog = rig.preferences()
+    dialog.sms.switch.grab_focus()
+    refs = [*parts(dialog), *parts(rig.window)]
+    del dialog
+    rig.window.destroy()
+    rig.window = rig.nav = None
+    assert not left(refs)
+
+
+def test_answers_for_a_window_that_is_gone(rig, monkeypatch, capfd):
+    """The saved account was read, the client changed, a toast came."""
+    answers = []
+    monkeypatch.setattr(rig.client, "start_saved", answers.append)
+    window = window_module.Window(None, client=rig.client,
+                                  appearance=rig._appearance)
+    window.present()
+    wait_for(window.get_mapped)
+    window.close()
+    wait_for(lambda: closing.closed(window))
+    answers[0](None)
+    window._client_changed()
+    window.add_toast(Adw.Toast(title="Late"))
+    refs = [window.weak_ref()]
+    del window
+    answers.clear()
+    assert not left(refs)
+    assert "Traceback" not in capfd.readouterr().err
+
+
+def test_a_sign_in_that_worked_after_its_window_still_counts(
+        rig, monkeypatch, capfd):
+    answer = threading.Event()
+
+    def accept(*_args):
+        answer.wait(5)
+        rig.keys.save(b"m" * 32, b"p" * 32)
+    monkeypatch.setattr(rig.client, "sign_in", accept)
+    page = account_form(rig, "hosted")
+    page._username.set_text("alice")
+    page._passphrase.set_text("pass")
+    page._repeat.set_text("pass")
+    page._submit()
+    del page
+    window = rig.window
+    refs = rig.close_window()
+    wait_for(lambda: closing.closed(window))
+    del window
+    answer.set()
+    wait_for(lambda: rig.client.config is not None)
+    assert rig.client.config.username == "alice"
+    assert not left(refs)
+    rig.open_window()
+    assert isinstance(rig.page, ReadyPage)
+    assert "Traceback" not in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("error", [None, errors.Forbidden()],
+                         ids=["deleted", "refused"])
+def test_delete_account_ends_after_its_window(rig, monkeypatch, capfd,
+                                              error):
+    rig.sign_in()
+    answers = []
+    monkeypatch.setattr(rig.client, "delete_account", answers.append)
+    rig.preferences()
+    window = rig.window
+    window.delete_account()
+    window.destroy()
+    refs = parts(window)
+    rig.window = rig.nav = None
+    wait_for(lambda: closing.closed(window))
+    del window
+    answers[0](error)
+    answers.clear()
+    assert not left(refs)
+    assert "Traceback" not in capfd.readouterr().err

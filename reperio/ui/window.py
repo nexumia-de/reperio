@@ -43,6 +43,9 @@ class Window(Adw.ApplicationWindow):
         # pages"); pages are replaced with _replace_pages().
         self._closer = closing.Closer("reperio")
         self._closer.follow(self, self._nav)
+        # The app runs on without a window: free a closed one too. Its
+        # late answers ask closing.closed(self).
+        self._closer.free_window(self)
         loading = Adw.NavigationPage(title=APP_NAME, child=loading_page())
         self._nav.replace([loading])
         # What the first page is made for: (the account, whether SMS
@@ -83,7 +86,8 @@ class Window(Adw.ApplicationWindow):
     def _client_changed(self):
         """SMS commands turned on or off without an account: shows the
         other first page, but never takes a form away."""
-        if (self._home is not None and self._client.config is None
+        if (not closing.closed(self) and self._home is not None
+                and self._client.config is None
                 and self._nav.get_navigation_stack().get_n_items() == 1):
             self._show_home()
         return False
@@ -92,6 +96,8 @@ class Window(Adw.ApplicationWindow):
 
     def _show_home(self):
         """The first page for what is set up now."""
+        if closing.closed(self):
+            return
         config = self._client.config
         home = (config, self._client.sms_config().usable)
         if config is None and home == self._home \
@@ -121,7 +127,8 @@ class Window(Adw.ApplicationWindow):
         return welcome
 
     def add_toast(self, toast):
-        self._toasts.add_toast(toast)
+        if not closing.closed(self):
+            self._toasts.add_toast(toast)
 
     def _toast(self, _page, text):
         self.add_toast(Adw.Toast(title=text))
@@ -215,6 +222,8 @@ class Window(Adw.ApplicationWindow):
 
         def finished(error):
             preferences.set_deleting(False)
+            if closing.closed(self):
+                return
             if error is not None:
                 # Closed by force meanwhile: the window says it.
                 delete_account.failed(
