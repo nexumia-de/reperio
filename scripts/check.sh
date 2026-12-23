@@ -52,7 +52,9 @@ if [[ $(git -C "$toolkit" rev-parse -q --verify HEAD) != "$commit" ||
 fi
 exec 9<&-
 
-"$toolkit/scripts/apt-install.sh" "${packages[@]}"
+# One run at a time: a second "apt-get update" fails at apt's lock instead of
+# waiting. "-o" keeps the lock from services the packages start.
+flock -o "$toolkit" "$toolkit/scripts/apt-install.sh" "${packages[@]}"
 
 # Python
 # PyGObject comes from apt and belongs to the distribution's Python; the

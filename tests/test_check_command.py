@@ -1,5 +1,5 @@
 """scripts/check.sh started twice at once, with stand-ins for the toolkit's
-repository, Docker and the test run. What the script shares with the other apps
+repository, apt, Docker and the test run. What the script shares with the other apps
 is tested in phosh-toolkit (tests/test_app_check.py)."""
 
 import os
@@ -18,9 +18,13 @@ def git(folder, *args):
     ).stdout.strip()
 
 
-def command(path):
+# Like "apt-get update": a second one at the same time fails.
+APT = "mkdir ../apt-lock || exit 100\nsleep 0.5\nrmdir ../apt-lock\n"
+
+
+def command(path, body="exit 0\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\nexit 0\n")
+    path.write_text(f"#!/bin/sh\n{body}")
     path.chmod(0o755)
 
 
@@ -30,7 +34,7 @@ def start(tmp_path, monkeypatch):
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)  # set when a Git hook runs the tests
     toolkit, app, bin_dir = tmp_path / "toolkit", tmp_path / "app", tmp_path / "bin"
-    command(toolkit / "scripts/apt-install.sh")
+    command(toolkit / "scripts/apt-install.sh", APT)
     command(toolkit / "scripts/precheck.sh")
     git(toolkit, "init", "-q")
     git(toolkit, "add", ".")
