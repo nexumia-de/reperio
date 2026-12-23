@@ -136,3 +136,20 @@ def test_a_scan_that_was_not_stopped_does_not_block_the_next(system, bluez):
     bluez.fail = {"StartDiscovery": "org.bluez.Error.Failed"}
     with pytest.raises(DBusUnavailable):
         in_worker(scanner.scan)
+
+
+def test_a_start_without_an_answer_is_stopped_all_the_same(system, bluez):
+    class Impatient(Bus):
+        """Gives up on StartDiscovery, which BlueZ carries out."""
+
+        def call(self, name, path, interface, method, *args, **kwargs):
+            reply = super().call(name, path, interface, method, *args,
+                                 **kwargs)
+            if method == "StartDiscovery":
+                raise DBusUnavailable("timed out")
+            return reply
+
+    bus = Impatient(Gio.BusType.SYSTEM, system._get())
+    with pytest.raises(DBusUnavailable):
+        in_worker(Bluez(bus, None).scan)
+    assert not bluez.scanning and bluez.calls[-1] == "StopDiscovery"

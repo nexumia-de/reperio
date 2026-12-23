@@ -34,8 +34,10 @@ class Bluez:
         started = []
         try:
             for adapter in adapters:
-                self._start(adapter)
+                # Before the call: one that gets no answer in time may
+                # still have started the scan.
                 started.append(adapter)
+                self._start(adapter)
             self._wait(SCAN_SECONDS)
             # Before the scan stops: then BlueZ forgets the RSSI, which
             # tells a device it hears from one it only knows.
