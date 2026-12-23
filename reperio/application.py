@@ -1,7 +1,8 @@
 """The Adw.Application: shows the window on activation and, with
 --service (the autostart entry), stays alive without a window
 (Gio.Application.hold). Once an account is set up the device client
-runs in this process; closing the window does not stop it. The
+runs in this process; closing the window does not stop it. When the
+keyring stays locked at login, the process stays and says so. The
 UnifiedPush connector is exported while the app registers on the
 session bus, before it owns its name, so a distributor that starts the
 app by D-Bus activation finds it (data/de.nexumia.Reperio.service)."""
@@ -16,6 +17,7 @@ from phosh_toolkit import feedback, release_notes, style  # noqa: E402
 from reperio import APP_NAME, REPO, app_id, is_devel, version_label  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
+from reperio.platform.keyring_notice import KeyringNotice  # noqa: E402
 from reperio.platform.ring_notice import RingNotice  # noqa: E402
 from reperio.setup import appearance  # noqa: E402
 from reperio.ui.style import load_css  # noqa: E402
@@ -86,6 +88,7 @@ class Application(Adw.Application):
                              service_name=self.get_application_id())
         notice = RingNotice(self, self.client.stop_ring)
         self.client.ring_changed = notice.changed
+        self._keyring_notice = KeyringNotice(self)
         self.client.connect(self._client_changed)
         self.client.start_saved(self._saved_read)
 
@@ -108,12 +111,15 @@ class Application(Adw.Application):
 
     def _client_changed(self):
         # Keep the process (and the device client) alive without a
-        # window while an account is set up; let it end after log out.
-        running = self.client.service is not None
-        if running and not self._held:
+        # window while an account is set up, also when its keys are in a
+        # locked keyring; let it end after log out.
+        self._keyring_notice.update(self.client.locked,
+                                    self.props.active_window is not None)
+        needed = self.client.needed
+        if needed and not self._held:
             self.hold()
             self._held = True
-        elif not running and self._held:
+        elif not needed and self._held:
             self._held = False
             self.release()
 

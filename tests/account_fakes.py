@@ -29,6 +29,12 @@ class Keyring:
     def lookup(self, kind):
         return self.values.get(kind)
 
+    def read(self, kind):
+        return self.values.get(kind)
+
+    def session_only(self, kind):
+        return False
+
     def clear(self, kind):
         self.values.pop(kind, None)
 
