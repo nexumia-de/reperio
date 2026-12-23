@@ -3,7 +3,7 @@ account form) or, once set up, the main page. Which one shows depends
 on the saved account (reperio.setup.config) and its keys in the keyring,
 which the client reads (reperio.client); opening a window asks a locked
 keyring again. The window action `win.preferences` opens the
-preferences, where Sign Out is."""
+preferences, where Sign Out and Delete Account are."""
 from functools import partial
 
 from gi.repository import Adw, Gio, Gtk
@@ -15,6 +15,7 @@ from reperio.client import Client
 from reperio.setup import appearance as setup_appearance
 from reperio.setup import config as setup_config
 from reperio.setup import connect
+from reperio.ui import delete_account
 from reperio.ui.account_page import AccountPage
 from reperio.ui.preferences import PreferencesDialog
 from reperio.ui.ready import ReadyPage
@@ -101,6 +102,7 @@ class Window(Adw.ApplicationWindow):
             return self._preferences
         dialog = PreferencesDialog(self._appearance, self._client)
         dialog.connect("sign-out", self._confirm_sign_out)
+        dialog.connect("delete-account", self._confirm_delete)
         dialog.connect("closed", self._preferences_closed)
         self._preferences = dialog
         dialog.present(self)
@@ -128,8 +130,29 @@ class Window(Adw.ApplicationWindow):
             self.sign_out()
 
     def sign_out(self):
+        self._client.log_out()
+        self._account_gone()
+
+    def _account_gone(self):
         if self._preferences is not None:
             self._preferences.force_close()
             self._preferences = None
-        self._client.log_out()
         self._show_welcome()
+
+    def _confirm_delete(self, dialog):
+        delete_account.confirm(dialog, self._client.config,
+                               self.delete_account)
+
+    def delete_account(self):
+        # The question can outlive the preferences below it.
+        preferences = self._preferences or self.show_preferences()
+        preferences.set_deleting(True)
+
+        def finished(error):
+            preferences.set_deleting(False)
+            if error is not None:
+                delete_account.failed(preferences, error)
+                return
+            self._account_gone()
+            self._toasts.add_toast(Adw.Toast(title="Account deleted"))
+        self._client.delete_account(finished)
