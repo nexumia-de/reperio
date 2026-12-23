@@ -329,7 +329,8 @@ ModemManager delivers and sends SMS over the system bus
 [commands](fmd-commands.md#over-sms). Tested against a fake
 ModemManager on a private bus (`tests/fake_modem_manager.py`), which
 says nothing about Chatty's speed, polkit or the real modem; the check
-on the phone is #78.
+on the phone is #78, its steps are
+[below](#checking-sms-on-the-phone).
 
 - A modem counts when it has the Messaging interface, which comes only
   after the SIM is unlocked; it is followed through the object manager
@@ -379,8 +380,53 @@ snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
 - **Inference:** mmsd-tng, which also listens, only takes WAP push SMS
   (MMS notifications), not text messages.
 - Flatpak: `--system-talk-name=org.freedesktop.ModemManager1` (talk
-  covers method calls and the name's signals); **unverified** from
-  inside the sandbox (#78).
+  covers method calls and the name's signals). Checked 2026-12-23
+  without a phone: behind xdg-dbus-proxy 0.1.5, the filter Flatpak puts
+  in front of the bus, with the manifest's names, the fake
+  ModemManager's signals and properties arrive and an answer is sent;
+  without the permission the name is not visible
+  (`tests/test_sms_sandbox.py`). Polkit is not part of that.
+
+### Checking SMS on the phone
+
+Not done yet (#78). It needs the phone with a SIM, Reperio from a build
+that has SMS commands, and a second phone. Number and text of an SMS
+are never in Reperio's journal.
+
+1. Preferences, **SMS Commands**: turn it on, add the second phone's
+   number. Close Reperio's window; Chatty runs as usual.
+2. From the second phone, one after the other: `fmd help`,
+   `fmd locate`, `fmd lock` with a text that makes the SMS longer than
+   160 characters, `fmd gps`, `fmd bluetooth`, `fmd ringermode`,
+   `fmd stats`, `fmd bluetoothscan` with Bluetooth on and again with it
+   off. Note which got no answer or a wrong one, and what Chatty shows
+   of the answers.
+3. Reperio's lines about it:
+
+   ```sh
+   journalctl --user -b --no-hostname -o short-precise | grep -E 'an SMS (was|could)|did not send an SMS|no new Wi-Fi scan'
+   ```
+
+   | Line | Meaning |
+   | --- | --- |
+   | `an SMS was read N ms after it was announced` | Reperio was faster than Chatty |
+   | `an SMS was gone after N ms`, `an SMS was deleted after N ms` | Chatty was faster |
+   | `ModemManager did not send an SMS: ...Unauthorized` | polkit refuses the Flatpak (action `org.freedesktop.ModemManager1.Messaging`) |
+   | `no new Wi-Fi scan: ...` | NetworkManager or polkit refused the scan |
+
+4. How many sent SMS stay in ModemManager (only the count: the list
+   itself is not needed):
+
+   ```sh
+   mmcli -m any --messaging-list-sms | grep -c /SMS/
+   ```
+
+5. The default of the location switch, which a user's own setting does
+   not change:
+
+   ```sh
+   GSETTINGS_BACKEND=memory gsettings get org.gnome.system.location enabled
+   ```
 
 # Secrets after boot
 
