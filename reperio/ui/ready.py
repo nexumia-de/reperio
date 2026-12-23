@@ -6,6 +6,8 @@ missing and a row adds one. Settings and Sign Out are in the preferences
 (ui/preferences.py)."""
 from gi.repository import Adw, GLib, GObject, Gtk
 
+from phosh_toolkit import closing
+
 from reperio.setup.config import server_label
 from reperio.ui import hero as hero_module
 from reperio.ui.commands_group import CommandsGroup
@@ -152,6 +154,8 @@ class ReadyPage(Adw.NavigationPage):
         return self._client.service if self._client is not None else None
 
     def _refresh(self):
+        if closing.closed(self):
+            return
         service = self._service()
         locked = self._client is not None and self._client.locked
         # True, False or None: not known yet.
@@ -214,8 +218,11 @@ class ReadyPage(Adw.NavigationPage):
 
     def _try_again(self, *_):
         self.server_banner.set_sensitive(False)
-        self._client.check_now(
-            lambda: self.server_banner.set_sensitive(True))
+        self._client.check_now(self._checked)
+
+    def _checked(self):
+        if not closing.closed(self):
+            self.server_banner.set_sensitive(True)
 
     def _unlock(self, *_):
         # Opens the keyring's password prompt again.
@@ -223,8 +230,9 @@ class ReadyPage(Adw.NavigationPage):
         self._client.start_saved(self._unlock_done)
 
     def _unlock_done(self, config):
-        self.keyring_banner.set_sensitive(True)
-        self._refresh()
+        if not closing.closed(self):
+            self.keyring_banner.set_sensitive(True)
+            self._refresh()
         if config is None:
             self.emit("no-account")
         elif self._client.locked:

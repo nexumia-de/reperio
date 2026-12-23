@@ -53,6 +53,8 @@ class SilentModeButton(Gtk.Button):
     def _present(self, state, error):
         allowed, can_allow = state if error is None else (None, False)
         self.allowed = allowed
+        if self.get_root() is None:
+            return      # its page is gone: nothing to show the dialog on
         body = ALLOWED if allowed else ASK if can_allow else MANUAL
         dialog = Adw.AlertDialog(heading=TITLE, body=body)
         dialog.add_response("close", "Close")

@@ -3,7 +3,7 @@ server or on the user's own. The work runs in a worker thread
 (reperio.setup.connect); success emits "done" with the config."""
 from gi.repository import Adw, GObject, Gtk, Pango
 
-from phosh_toolkit import tasks
+from phosh_toolkit import closing, tasks
 from phosh_toolkit.widgets import spinner
 
 from reperio.setup import connect
@@ -147,6 +147,12 @@ class AccountPage(Adw.NavigationPage):
                   server, username, passphrase, create, token)
 
     def _finished(self, config, create, error):
+        self._busy = False
+        if closing.closed(self):
+            # Left with Back: an account that was made still counts.
+            if error is None:
+                self.emit("done", config)
+            return
         self._set_busy(False)
         if error is not None:
             return self._show(connect.describe(error, create,

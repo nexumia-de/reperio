@@ -131,8 +131,11 @@ def dialog_of(button, monkeypatch):
     shown = []
     monkeypatch.setattr(Adw.AlertDialog, "present",
                         lambda dialog, parent: shown.append(dialog))
+    # As on the main page: without a window no dialog comes.
+    window = Adw.Window(content=button)
     button.emit("clicked")
     wait_for(lambda: shown)
+    window.destroy()
     return shown[0]
 
 

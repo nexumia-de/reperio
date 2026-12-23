@@ -6,6 +6,8 @@ from dataclasses import replace
 
 from gi.repository import Adw, Gtk
 
+from phosh_toolkit.widgets import weakly
+
 from reperio.device.sms.access import hash_password
 from reperio.ui.sms_dialogs import NumberDialog, PasswordDialog
 from reperio.ui.text import escape
@@ -20,6 +22,9 @@ NOT_SAVED = "The setting could not be saved"
 
 
 class SmsGroup(Adw.PreferencesGroup):
+    """Its rows call it with weakly(): otherwise they would keep it, and
+    through `toast` the closed preferences, in memory."""
+
     def __init__(self, client, toast):
         """`toast(Adw.Toast)` shows one in the preferences."""
         super().__init__(title="SMS Commands")
@@ -30,13 +35,13 @@ class SmsGroup(Adw.PreferencesGroup):
         self._number_rows = []
 
         self.switch = Adw.SwitchRow(title="Allow Commands by SMS")
-        self.switch.connect("notify::active", self._switched)
+        self.switch.connect("notify::active", weakly(self._switched))
         self.add(self.switch)
 
         self.password_row = _button_row("Password", "go-next-symbolic")
-        self.password_row.connect("activated", self._edit_password)
+        self.password_row.connect("activated", weakly(self._edit_password))
         self.add_row = _button_row("Add Number…", "list-add-symbolic")
-        self.add_row.connect("activated", self._ask_number)
+        self.add_row.connect("activated", weakly(self._ask_number))
         self.add(self.password_row)
         self.add(self.add_row)
         self.refresh()
@@ -77,7 +82,8 @@ class SmsGroup(Adw.PreferencesGroup):
         remove.add_css_class("flat")
         remove.update_property([Gtk.AccessibleProperty.LABEL],
                                [f"Remove {number}"])
-        remove.connect("clicked", lambda *_: self.remove_number(number))
+        remove_number = weakly(self.remove_number)
+        remove.connect("clicked", lambda *_: remove_number(number))
         row.add_suffix(remove)
         return row
 
