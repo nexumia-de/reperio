@@ -25,30 +25,53 @@ CONFIG = setup_config.AccountConfig("https://fmd.example.org", "alice")
 
 
 class LockedKeyring(Keyring):
-    """Refuses until unlocked; `prompts` counts the reads that would have
-    opened the password prompt, `answer` lets one wait for its answer."""
+    """Refuses until unlocked; `prompts` counts the calls that would have
+    opened the password prompt, `answer` lets one wait for its answer.
+    With `portal`, as in a Flatpak, clear() prompts too. What store()
+    could not put there is in `memory`; without it (forget_memory()) this
+    is the keyring as the next process finds it."""
 
     def __init__(self):
         super().__init__()
         self.locked = True
         self.refuse_store = False
-        self.memory = set()
+        self.portal = False
+        self.memory = {}
         self.prompts = 0
         self.answer = threading.Event()
         self.answer.set()
 
-    def store(self, kind, value):
-        super().store(kind, value)
-        (self.memory.add if self.refuse_store
-         else self.memory.discard)(kind)
-
-    def read(self, kind):
+    def _prompt(self):
         if self.locked:
             self.prompts += 1
             assert self.answer.wait(10)
+
+    def store(self, kind, value):
+        if self.refuse_store:
+            self.memory[kind] = value
+        else:
+            self.memory.pop(kind, None)
+            super().store(kind, value)
+
+    def lookup(self, kind):
+        return self.memory.get(kind) or super().lookup(kind)
+
+    def read(self, kind):
+        if kind in self.memory:
+            return self.memory[kind]
+        self._prompt()
         if self.locked:
             raise KeyringUnavailable("prompt dismissed")
         return super().read(kind)
+
+    def clear(self, kind):
+        self.memory.pop(kind, None)
+        if self.portal:
+            self._prompt()
+        return not self.locked and super().clear(kind)
+
+    def forget_memory(self):
+        self.memory.clear()
 
     def session_only(self, kind):
         return kind in self.memory
@@ -171,7 +194,8 @@ def test_sign_out_during_the_prompt_starts_nothing(client, keyring):
     tasks.run(lambda: None, lambda *_: later.append(True))
     wait_for(lambda: later)
     assert client.service is None and not client.needed
-    assert keyring.values == {}
+    # The keys stay, see test_keys_left.py.
+    assert client.keys_left
 
 
 @pytest.fixture

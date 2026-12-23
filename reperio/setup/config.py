@@ -16,6 +16,11 @@ HOSTED_POLICY = "https://fmd-foss.org/docs/fmd-server/hosted-server/"
 class AccountConfig:
     server: str = ""
     username: str = ""
+    # Both are kept by reperio.setup.saved. session_only: the keyring did
+    # not take this account's keys, so it ends with the process.
+    # keys_left: the keyring may still have those of an earlier account.
+    session_only: bool = False
+    keys_left: bool = False
 
     @property
     def complete(self):

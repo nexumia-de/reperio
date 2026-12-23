@@ -70,8 +70,8 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `alphabet.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
 | `sms_runner.py` | the SMS setting and its running `SmsCommands`, for `client.py` ([below](#sms-transport)) |
-| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
-| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
+| `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `saved.py`: that file together with the keys in the keyring ([below](#secrets)); `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
+| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `keys_left.py`, the banner of both without an account; `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app
@@ -303,8 +303,23 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   registration of the earlier run from `push.json`
   (`Push.forget_here()`), before it touches the keys, whose removal may
   open the password prompt. The server keeps the push URL, which cannot
-  be cleared without the keys. When the prompt is dismissed, the keys
-  stay in the keyring and nothing says so yet (issue #99).
+  be cleared without the keys.
+- A keyring that stays locked keeps the keys at Sign Out (issue #99).
+  `KeyStore.clear()` reports that and does not try the second key after a
+  refusal, so there is one password prompt. `account.json` notes it as
+  `keys_left`, set before the keys are touched, so that it is right also
+  when the process ends during the prompt, and taken back once both are
+  gone. The pages without an account show a banner with **Remove**
+  (`Client.keys_left`, `Client.remove_left_keys()`,
+  [design](design.md#setup)). Nothing else tries again, not even a start:
+  each try can open the prompt. A sign-in whose keys the keyring takes
+  replaces the old ones and ends the note; one started during the removal
+  waits for it, as for a Sign Out.
+- When the keyring refuses the keys of a sign-in, `account.json` notes
+  the account as `session_only`, and the next start takes it for no
+  account without reading the keyring: keys there belong to an earlier
+  account. That covers keys left by versions without the `keys_left` note
+  too, though nothing says those are there.
 - Sign Out empties the window at once, but its worker can go on: for up
   to 10 s per call to the distributor, for the server's timeouts, and as
   long as the keyring's password prompt is open. `Client.sign_in()`, which

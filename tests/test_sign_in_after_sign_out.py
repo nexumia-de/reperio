@@ -116,7 +116,7 @@ def test_sign_in_while_the_password_prompt_is_open(window, rig):  # noqa: F811
     def prompt(kind):
         asked.append(kind)
         assert answer.wait(10)
-        clear(kind)
+        return clear(kind)
     rig.keyring.clear = prompt
     window.sign_out()
     wait_for(lambda: asked)

@@ -9,6 +9,7 @@ from gi.repository import Adw, GLib, GObject, Gtk
 from reperio.setup.config import server_label
 from reperio.ui import hero as hero_module
 from reperio.ui.commands_group import CommandsGroup
+from reperio.ui.keys_left import STILL_LOCKED, keys_left_banner
 from reperio.ui.text import ago, escape, when
 
 SERVER_PROBLEM = "The server could not be reached"
@@ -27,7 +28,6 @@ LOST_SMS = ("Send a command such as locate, ring or lock from another phone. "
             "The answer comes by SMS, too.")
 KEYRING_LOCKED = "The keyring could not be unlocked"
 LOCKED_LINE = "Commands arrive once the keyring is unlocked"
-STILL_LOCKED = "The keyring is still locked"
 SESSION_ONLY = ("The keyring did not save the account. This phone can be "
                 "found only until the next restart.")
 
@@ -89,6 +89,8 @@ class ReadyPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(header)
         view.add_top_bar(self.keyring_banner)
+        if config is None:
+            view.add_top_bar(keys_left_banner(client, self))
         view.add_top_bar(self.server_banner)
         view.add_top_bar(self.session_banner)
         view.add_top_bar(self.autostart_banner)

@@ -34,7 +34,7 @@ from reperio.platform.sleep import SleepWatch
 from reperio.setup import autostart, connect
 from reperio.setup import config as setup_config
 from reperio.setup import push_config
-from reperio.setup.config import AccountConfig
+from reperio.setup.saved import SavedAccount
 from reperio.sms_runner import SmsRunner
 
 log = logging.getLogger(__name__)
@@ -49,8 +49,8 @@ class Client:
                  push_cls=Push, ring_changed=None,
                  sms_store=None, sms_cls=SmsCommands,
                  sleep_cls=SleepWatch):
-        self._store = store or setup_config.store()
         self.keys = keys or KeyStore()
+        self._saved = SavedAccount(store or setup_config.store(), self.keys)
         self._registry = registry
         self._state_path = state_path
         self._service_cls = service_cls
@@ -68,7 +68,11 @@ class Client:
         self.locked = False
         self._reading = None    # the read in flight, start_saved()
         self._waiting = []
-        self._sign_outs = ()    # futures of those still running
+        # Keys of an account that was signed out may still be in the
+        # keyring: the user can have them removed, remove_left_keys().
+        self.keys_left = False
+        self._clearing = 0      # calls of _clear_keys() not finished
+        self._sign_outs = ()    # their futures
         self._sms = SmsRunner(lambda: self.commands, self._changed,
                               sms_store, sms_cls)
         self._sleep_cls = sleep_cls
@@ -113,23 +117,18 @@ class Client:
 
     # Start and stop
 
-    def _read_saved(self):
-        """(the saved account or None, whether the keyring that has its
-        keys could not be asked). Blocks (keyring)."""
-        config = self._store.load()
-        if not config.complete:
-            return None, False
-        try:
-            return (config if self.keys.available() else None), False
-        except KeyringUnavailable as error:
-            log.warning("the account's keys cannot be read: %s", error)
-            return config, True
+    def set_up(self, config):
+        """Save the account sign_in() was called for and run it. Raises
+        OSError when it cannot be saved: then nothing runs."""
+        self._saved.save(config)
+        self.start(config)
 
     def start(self, config):
         """Run the device client for `config` (idempotent)."""
         if self.service is not None:
             return
         self.config, self.locked = config, False
+        self.keys_left = False      # nothing to remove beside new keys
         account = Account(Api(config.server), config.username, self.keys)
         path = self._state_path or app_dir("data", APP_ID) / "device.json"
         self.service = self._service_cls(account, self.commands,
@@ -260,7 +259,7 @@ class Client:
         if self._sms.active:
             self._keep_autostart()
             self._changed()
-        tasks.run(self._read_saved,
+        tasks.run(self._saved.read,
                   lambda result, _error: self._saved_read(token, result))
 
     def _saved_read(self, token, result):
@@ -273,6 +272,7 @@ class Client:
                 self.start(config)
             else:
                 self.config, self.locked = config, locked
+                self._check_left()
                 self._changed()
         waiting, self._waiting = self._waiting, []
         for done in waiting:
@@ -298,23 +298,19 @@ class Client:
         """Stop, forget the account here and revoke its session on the
         server (worker thread). Commands by SMS go on; without them the
         autostart entry is removed. When nothing ran (locked keyring),
-        the push registration of an earlier run is ended too."""
+        the push registration of an earlier run is ended too. When the
+        keyring keeps the keys, `keys_left` says so before done()."""
         service, self.service = self.service, None
         push, self.push = self.push, None
         config, self.config = self.config, None
-        self.locked = False
+        self.locked = self.keys_left = False
         self._reading, self._waiting = None, []
         sleep, self._sleep = self._sleep, None
         if sleep is not None:
             sleep.stop()
         if not self._sms.active:
             autostart.disable(self._home)
-        try:
-            self._store.save(AccountConfig())
-        except OSError as error:
-            # Go on: without its keys the saved account is none.
-            log.warning("the account file could not be emptied: %s",
-                        type(error).__name__)
+        self._saved.forget(keys_left=True)      # until they are gone
 
         saved_push = None
         if service is None and self._bus is not None:
@@ -329,15 +325,40 @@ class Client:
                 if push is not None:
                     push.forget()
                 with service.loop.lock:
-                    service.account.logout()
+                    gone = service.account.logout()
             elif config is not None:
-                Account(Api(config.server), config.username,
-                        self.keys).logout()
+                gone = Account(Api(config.server), config.username,
+                               self.keys).logout()
             else:
-                self.keys.clear()
-        running = tasks.run(work, lambda *_: (done and done(), self._emit()))
+                gone = self.keys.clear()
+            self._saved.forget(keys_left=not gone)
+        self._clear_keys(work, done)
+
+    def _clear_keys(self, work, done):
+        """Run work(), which removes keys, in a worker; then done(). A
+        sign-in waits for it."""
+        def finished(*_):
+            self._clearing -= 1
+            self._check_left()
+            if done:
+                done()
+            self._emit()
+        self._clearing += 1
+        running = tasks.run(work, finished)
         self._sign_outs = (*(f for f in self._sign_outs if not f.done()),
                            running)
+
+    def _check_left(self):
+        # While keys are being removed the file says "left" already.
+        if not self._clearing and self.config is None:
+            self.keys_left = self._saved.keys_left
+
+    def remove_left_keys(self, done):
+        """Remove the keys an earlier Sign Out had to leave in the
+        keyring, then done(whether they are gone). Opens the password
+        prompt of a locked keyring, so only when the user asks."""
+        self._clear_keys(self._saved.remove_left,
+                         lambda: done(not self.keys_left))
 
     def delete_account(self, done):
         """Delete the account on the server and then, like log_out(),

@@ -5,7 +5,7 @@ opens it without the last one, to add an account."""
 from gi.repository import Adw, GObject, Gtk
 
 from reperio.setup.config import HOSTED_SERVER, server_label
-
+from reperio.ui.keys_left import keys_left_banner
 
 WELCOME = ("Locate, ring and lock this phone from another device when it is "
            "lost: on the web with an account on an FMD Server, or by SMS "
@@ -21,10 +21,12 @@ class WelcomePage(Adw.NavigationPage):
         "hosted": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "own-server": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "sms": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "toast": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
-    def __init__(self, menu_button, adding=False):
-        """`adding`: an account beside the commands by SMS."""
+    def __init__(self, menu_button, client, adding=False):
+        """`adding`: an account beside the commands by SMS; the main page
+        below has the banner then."""
         super().__init__(title="Add Account" if adding else "Welcome",
                          tag="add-account" if adding else "welcome")
         status = Adw.StatusPage(
@@ -61,6 +63,8 @@ class WelcomePage(Adw.NavigationPage):
         header.pack_end(menu_button)
         view = Adw.ToolbarView(content=status)
         view.add_top_bar(header)
+        if not adding:
+            view.add_top_bar(keys_left_banner(client, self))
         view.add_bottom_bar(clamp)
         self.set_child(view)
 

@@ -40,6 +40,13 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
   The main page without an account opens the same page as "Find It on the
   Web", without the SMS button. Plain
   buttons 48 px high, not `pill` ([adaptive rule 10](../../phosh-toolkit/docs/adaptive-libadwaita.md)).
+  After a Sign Out that could not remove the keys from a locked keyring,
+  a banner "Old keys left in the keyring" with **Remove**
+  (`ui/keys_left.py`): it opens the keyring's password prompt, then a
+  toast says "Old keys removed" or "The keyring is still locked". The
+  main page without an account has the same banner. Its title fits on one
+  line at 360 px: in libadwaita 1.5 a banner whose title wraps covers the
+  top of the page.
 - **Account** (`ui/account_page.py`), pushed: linked toggle **New
   Account** / **Existing Account**; for the free account a group with
   the host, the policy summary and a **Usage Policy** link row; for an

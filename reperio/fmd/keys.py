@@ -62,8 +62,31 @@ class KeyStore:
                    for kind in (MASTER_KEY, PASSWORD_KEY))
 
     def clear(self):
-        self._keyring.clear(MASTER_KEY)
-        self._keyring.clear(PASSWORD_KEY)
+        """Remove both keys; whether both are gone from the keyring. A
+        locked keyring can refuse, after its password prompt was
+        dismissed: then the other key is not tried, which would open a
+        second one. The copies in memory go in every case."""
+        if all(self._keyring.clear(kind)
+               for kind in (MASTER_KEY, PASSWORD_KEY)):
+            return True
+        self._keyring.forget_memory()
+        return False
+
+    def unlock_and_clear(self):
+        """clear() for keys left by an earlier one: reads each first,
+        because outside a Flatpak only that opens the password prompt.
+        Not while an account runs, whose keys may be in memory only."""
+        from phosh_toolkit.keyring import KeyringUnavailable
+        # A copy in memory would answer the read without a prompt.
+        self._keyring.forget_memory()
+        for kind in (MASTER_KEY, PASSWORD_KEY):
+            try:
+                self._keyring.read(kind)
+            except KeyringUnavailable:
+                return False
+            if not self._keyring.clear(kind):
+                return False
+        return True
 
     def _store(self, kind, key):
         if len(key) != crypto.KEY_SIZE:
