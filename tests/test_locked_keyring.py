@@ -11,7 +11,7 @@ pytest.importorskip("gi")
 
 from account_fakes import Keyring  # noqa: E402
 from phosh_toolkit.keyring import KeyringUnavailable  # noqa: E402
-from private_bus import wait_for  # noqa: E402
+from private_bus import NoBus, wait_for  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
 from reperio.device.wakeup.unifiedpush import distributor  # noqa: E402
@@ -190,7 +190,7 @@ def push(tmp_path, monkeypatch):
 
 def test_sign_out_while_locked_ends_the_push_registration(
         client, keyring, push):
-    client._bus, client._push_store = object(), push.store
+    client._bus, client._push_store = NoBus(), push.store
     read(client)
     assert client.locked and client.push is None
     order = []
@@ -207,7 +207,7 @@ def test_sign_out_while_locked_ends_the_push_registration(
 
 def test_sign_out_during_the_prompt_ends_the_push_registration(
         client, keyring, push):
-    client._bus, client._push_store = object(), push.store
+    client._bus, client._push_store = NoBus(), push.store
     keyring.answer.clear()
     client.start_saved()
     wait_for(lambda: keyring.prompts == 1)
@@ -223,7 +223,7 @@ def test_sign_out_while_locked_keeps_the_push_choice(client, push):
     config = push.store.load()
     config.choice = config.distributor
     push.store.save(config)
-    client._bus, client._push_store = object(), push.store
+    client._bus, client._push_store = NoBus(), push.store
     read(client)
     done = []
     client.log_out(lambda: done.append(True))

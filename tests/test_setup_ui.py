@@ -21,6 +21,7 @@ except (ImportError, ValueError) as error:
 
 import threading  # noqa: E402
 
+from private_bus import NoBus  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
 from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
@@ -28,7 +29,7 @@ from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
 from reperio.fmd import errors  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
-from reperio.setup import sms_config  # noqa: E402
+from reperio.setup import push_config, sms_config  # noqa: E402
 
 
 def wait_for(condition, seconds=5):
@@ -149,7 +150,8 @@ def test_flow(tmp_path, monkeypatch, app):
     client = Client(store, keys, registry=Registry(),
                     state_path=tmp_path / "device.json",
                     service_cls=FakeService, home=tmp_path,
-                    bus=object(), push_cls=FakePush,
+                    bus=NoBus(), push_cls=FakePush,
+                    push_store=push_config.store(tmp_path / "push.json"),
                     sms_store=sms_config.store(tmp_path / "sms.json"),
                     sms_cls=FakeSms, sleep_cls=FakeSleep)
     win = window_module.Window(None, store=store, keys=keys, client=client)

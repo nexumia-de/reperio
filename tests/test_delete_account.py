@@ -22,11 +22,12 @@ except (ImportError, ValueError) as error:
         raise
     pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
 
+from private_bus import NoBus  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
-from reperio.setup import sms_config  # noqa: E402
+from reperio.setup import push_config, sms_config  # noqa: E402
 from test_setup_ui import FakePush, FakeSleep, wait_for  # noqa: E402
 
 
@@ -68,7 +69,8 @@ class Rig:
         self.client = Client(
             self.store, keys, registry=Registry(),
             state_path=tmp_path / "device.json", service_cls=QuietService,
-            home=tmp_path, bus=object(), push_cls=FakePush,
+            home=tmp_path, bus=NoBus(), push_cls=FakePush,
+            push_store=push_config.store(tmp_path / "push.json"),
             sms_store=sms_config.store(tmp_path / "sms.json"),
             sleep_cls=FakeSleep)
         self.window = window_module.Window(

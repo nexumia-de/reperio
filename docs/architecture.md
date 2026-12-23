@@ -65,7 +65,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/loop.py` | download, replay check, dispatch, delete, upload answers |
 | `device/follow_ups.py` | runs what a command still does after its `run()` returned, beside the cycle |
 | `device/state.py` | the last accepted command time in a small JSON file |
-| `device/wakeup/` | `poll.py`, `resume.py` (the tries after a suspend) and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
+| `device/wakeup/` | `poll.py`, `resume.py` (the tries after a suspend) and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `ending.py`: ends given-up registrations; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `alphabet.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
@@ -305,6 +305,9 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   open the password prompt. The server keeps the push URL, which cannot
   be cleared without the keys. When the prompt is dismissed, the keys
   stay in the keyring and nothing says so yet (issue #99).
+- A registration whose distributor is not running at Sign Out stays in
+  `push.json` as still to end, and `Client` tries again without an
+  account ([UnifiedPush](linux-mapping.md#unifiedpush-on-the-phone)).
 - Errors for the user are `AccountError` (invalid username, passphrase
   that is not Unicode text, account of an incompatible client, master
   key that does not open, not logged in). They are raised outside the

@@ -2,11 +2,12 @@
 saved account, keeps the autostart entry in step, and logs out under
 the loop's lock, so that no check runs beside it. With a session bus it also runs the Push
 setting (device/wakeup/unifiedpush/push.py) and is the handler of the
-UnifiedPush connector the application exports, and it checks for commands
-whenever the phone wakes from suspend (platform/sleep.py). Commands by
-SMS (sms_runner.py) run when the user turned them on, with or without an
-account and before the keyring is asked. When the keyring cannot be asked
-for the account's keys, `locked` says so and nothing runs until
+UnifiedPush connector the application exports, ends registrations left
+from earlier (unifiedpush/ending.py, also without an account), and it
+checks for commands whenever the phone wakes from suspend
+(platform/sleep.py). Commands by SMS (sms_runner.py) run when the user
+turned them on, with or without an account and before the keyring is
+asked. When the keyring cannot be asked for the account's keys, `locked` says so and nothing runs until
 start_saved() is called again. Listeners are called on the GLib main
 loop whenever the state changes."""
 import logging
@@ -21,6 +22,7 @@ from reperio import APP_ID, app_id
 from reperio.device.commands import defaults
 from reperio.device.service import Service
 from reperio.device.sms.service import SmsCommands
+from reperio.device.wakeup.unifiedpush.ending import Endings
 from reperio.device.wakeup.unifiedpush.push import Push
 from reperio.device.state import State
 from reperio.fmd.account import Account
@@ -57,6 +59,7 @@ class Client:
         self._listeners = []
         self.service = None
         self.push = None
+        self._endings = None    # with a bus, from start_saved() on
         self.config = None
         self.locked = False
         self._reading = None    # the read in flight, start_saved()
@@ -70,7 +73,8 @@ class Client:
     def needed(self):
         """Whether the process has to stay alive without a window."""
         return (self.service is not None or self.locked
-                or self._reading is not None or self._sms.active)
+                or self._reading is not None or self._sms.active
+                or (self._endings is not None and self._endings.busy))
 
     @property
     def commands(self):
@@ -149,7 +153,18 @@ class Client:
     def _make_push(self, upload, wake):
         return self._push_cls(
             self._bus, self._service_name, upload, wake,
-            self._push_store or push_config.store(), notify=self._changed)
+            self._push_file(), notify=self._changed)
+
+    def _push_file(self):
+        return self._push_store or push_config.store()
+
+    def _start_endings(self):
+        """End registrations an earlier Sign Out or change of the Push
+        setting could not end; needs no account."""
+        if self._bus is not None and self._endings is None:
+            self._endings = Endings(self._bus, self._push_file(),
+                                    notify=self._changed)
+            self._endings.start()
 
     # Commands by SMS
 
@@ -225,6 +240,7 @@ class Client:
         next call. Every read of a locked keyring opens its password
         prompt, so call this only when the user asked for it (or once at
         start), never on a timer; calls during a read share it."""
+        self._start_endings()
         if self.service is not None:
             if done:
                 GLib.idle_add(lambda: done(self.config) and False,
