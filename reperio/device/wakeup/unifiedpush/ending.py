@@ -19,8 +19,8 @@ log = logging.getLogger(__name__)
 
 def end(bus, store, name, token):
     """Unregister one registration `store` (a PushStore) lists as ending
-    and forget it when that worked (blocks). Distributor1 has no reply:
-    there the call sent counts."""
+    and forget it when that worked (blocks). Distributor1 need not
+    reply: there a call without an error counts."""
     try:
         distributor.unregister(bus, name, token)
     except DistributorError as error:

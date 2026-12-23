@@ -220,9 +220,11 @@ Flow (`reperio/device/wakeup/unifiedpush/`, as FMD Android's
   tries again at every start of the app and when that distributor is
   back on the bus, also without an account. After Sign Out the app does
   not stay alive for this; a push for the old registration starts it, and
-  that start ends the registration. Two limits: version 1 has no reply,
-  so there the sent call counts as ended; and the entry of a distributor
-  that never comes back stays in the file.
+  that start ends the registration. Version 1 need not reply, so there a
+  call without an error within 2 s counts as ended. A distributor whose
+  name is on the bus before its object answers with an error: the entry
+  stays until the next of these tries. The entry of a distributor that
+  never comes back stays in the file.
 - Tokens and endpoints are capabilities: only the endpoint's host is
   logged and shown.
 

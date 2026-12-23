@@ -17,6 +17,9 @@ INTERFACE_2 = "org.unifiedpush.Distributor2"
 # The spec's way to say which distributor to use when there are several.
 ENV = "UNIFIEDPUSH_DISTRIBUTOR"
 TIMEOUT_MS = 10000
+# Unregister of version 1 is declared without a reply; only an error can
+# come back, and that at once.
+NO_REPLY_MS = 2000
 SUCCEEDED = "REGISTRATION_SUCCEEDED"
 
 # Bus name suffix -> the name users know.
@@ -100,7 +103,9 @@ def register(connection, name, service, token, description):
 
 def unregister(connection, name, token):
     """Forget the registration; the distributor confirms with an
-    Unregistered call to the connector."""
+    Unregistered call to the connector. A distributor whose name is on
+    the bus before its object is there answers both versions with an
+    error: DistributorError."""
     try:
         _call(connection, name, INTERFACE_2, "Unregister",
               GLib.Variant("(a{sv})", ({"token": GLib.Variant("s", token)},)))
@@ -114,19 +119,16 @@ class _NoVersion2(DistributorError):
 
 
 def _call(connection, name, interface, method, args, no_reply=False):
-    if no_reply:
-        try:
-            connection.call(name, PATH, interface, method, args, None,
-                            Gio.DBusCallFlags.NONE, TIMEOUT_MS, None,
-                            None)
-        except GLib.Error as error:
-            raise DistributorError(error.message) from None
-        return ()
+    """`no_reply`: the method may stay silent, which is no error."""
     try:
         reply = connection.call_sync(name, PATH, interface, method, args,
                                      None, Gio.DBusCallFlags.NONE,
-                                     TIMEOUT_MS, None)
+                                     NO_REPLY_MS if no_reply
+                                     else TIMEOUT_MS, None)
     except GLib.Error as error:
+        if no_reply and error.matches(Gio.io_error_quark(),
+                                      Gio.IOErrorEnum.TIMED_OUT):
+            return ()
         remote = Gio.DBusError.get_remote_error(error) or ""
         if interface == INTERFACE_2 and remote in _NO_VERSION_2:
             raise _NoVersion2(error.message) from None

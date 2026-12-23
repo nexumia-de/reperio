@@ -18,7 +18,8 @@ from private_bus import (FakeDistributor, bus_address, connect,  # noqa: E402,F4
                          own, wait_for)
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
-from reperio.device.wakeup.unifiedpush import connector  # noqa: E402
+from reperio.device.wakeup.unifiedpush import (  # noqa: E402
+    connector, distributor, ending)
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
 from reperio.setup import push_config, sms_config  # noqa: E402
@@ -182,6 +183,32 @@ def test_push_turned_off_without_the_distributor(rig):
     assert rig.unregistered() == [token]
     assert rig.distributor.services == {}
     assert rig.store.load() == push_config.PushConfig(OFF)
+
+
+def test_a_distributor_without_its_object_yet_was_not_told(
+        bus_address, tmp_path):  # noqa: F811
+    """Its name is on the bus before the object that takes the call."""
+    name = "org.unifiedpush.Distributor.test"
+    early, app = connect(bus_address), connect(bus_address)
+    own(early, name)
+    store = push_config.store(tmp_path / "push.json")
+    store.retire(push_config.PushConfig(AUTOMATIC, name, "old"))
+    ending.end(app, store, name, "old")
+    assert store.load().ending == [[name, "old"]]
+
+
+def test_a_distributor_of_version_1_need_not_reply(
+        bus_address, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(distributor, "NO_REPLY_MS", 200)
+    fake = FakeDistributor(bus_address, versions=(1,))
+    store = push_config.store(tmp_path / "push.json")
+    store.retire(push_config.PushConfig(AUTOMATIC, fake.name, "old"))
+    app, done = connect(bus_address), []
+    tasks.run(lambda: ending.end(app, store, fake.name, "old"),
+              lambda *_: done.append(True))
+    wait_for(lambda: done)
+    assert fake.calls == [(1, "Unregister", None, "old")]
+    assert store.load().ending == []
 
 
 def test_sign_out_with_the_distributor_leaves_nothing(rig):
