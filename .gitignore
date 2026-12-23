@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# Shared package at the pinned commit, Python environment (scripts/check.sh)
+/.phosh-toolkit/
+/.check-venv/

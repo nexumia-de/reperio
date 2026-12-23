@@ -322,6 +322,18 @@ Rules: [adaptive libadwaita](../../phosh-toolkit/docs/adaptive-libadwaita.md),
 
 # Tests
 
+```sh
+scripts/check.sh
+```
+
+The command of the CI job `test`, to run before every push: installs
+missing apt packages, fetches phosh-toolkit at the commit the manifest
+pins into `.phosh-toolkit/`, installs `requirements*.txt` into
+`.check-venv/`, validates the metadata and runs the tests. Arguments go
+to pytest (`scripts/check.sh tests/test_wire.py`). Tests that did not run
+are listed at the end with the reason. Shared description:
+[check command](../../phosh-toolkit/docs/check-command.md).
+
 | Level | What |
 |---|---|
 | Crypto vectors | fixed username, passphrase, salt, id and time with expected bytes; made once with upstream's implementation and recorded with the commit they came from |
@@ -334,15 +346,15 @@ The server fixture exists: `tests/fmd_server.py` (`fmd_server`, session
 scope) starts `registry.gitlab.com/fmd-foss/fmd-server` on a random
 localhost port, waits for `GET /api/v2/version` and removes the
 container afterwards. Tests using it carry `@pytest.mark.server`
-(`tests/test_fmd_server.py` is the first). Without docker they skip
-locally and fail when `CI` is set. No server configuration is needed:
+(`tests/test_fmd_server.py` is the first). Without a Docker daemon or the
+image they skip locally and fail when `CI` is set. No server configuration is needed:
 the empty `RegistrationToken` default accepts any registration
 (`config.example.yml` at `294e4953`). The image, tag `0.17.1` pinned by
 digest, is the `FROM` line of `tests/fmd-server/Dockerfile`, which the
 fixture reads and Dependabot (`docker`) updates
 ([dependency rule](../../phosh-toolkit/docs/dependency-updates.md)). The
-CI job `test` pulls it and runs every test; no extra job, so the
-ruleset is unchanged.
+CI job `test` pulls it (in `scripts/check.sh`) and runs every test; no
+extra job, so the ruleset is unchanged.
 
 `tests/fake_fmd.py` (`fake_fmd`) is the account part of the server in
 memory, written from the behaviour of upstream's handlers: status
