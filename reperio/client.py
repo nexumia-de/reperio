@@ -268,7 +268,12 @@ class Client:
         if sleep is not None:
             sleep.stop()
         autostart.disable(self._home)
-        self._store.save(AccountConfig())
+        try:
+            self._store.save(AccountConfig())
+        except OSError as error:
+            # Go on: without its keys the saved account is none.
+            log.warning("the account file could not be emptied: %s",
+                        type(error).__name__)
 
         def work():
             if service is not None:
@@ -283,6 +288,26 @@ class Client:
             else:
                 self.keys.clear()
         tasks.run(work, lambda *_: (done and done(), self._emit()))
+
+    def delete_account(self, done):
+        """Delete the account on the server and then, like log_out(),
+        everything here; done(error) on the main loop, error None when it
+        worked. Until the server has agreed nothing changes: after an
+        error this phone can be found as before. While the keyring is
+        locked (`locked`) the error is KeyringUnavailable."""
+        service = self.service
+
+        def work():
+            if service is None:
+                raise KeyringUnavailable("no keys to sign in with")
+            with service.loop.lock:
+                service.account.delete()
+
+        def finished(_result, error):
+            if error is None:
+                self.log_out()
+            done(error)
+        tasks.run(work, finished)
 
     def _ring_changed(self, ringing):
         if self.ring_changed is not None:

@@ -283,3 +283,19 @@ def test_sign_in_uses_the_clients_keys_and_says_session_only(
     wait_for(lambda: shown(window, "ready"))
     assert client.service is not None
     assert shown(window, "ready").session_banner.get_revealed()
+
+
+def test_delete_account_asks_to_unlock_first(window, client, monkeypatch):
+    from gi.repository import Adw
+    alerts = []
+    monkeypatch.setattr(Adw.AlertDialog, "present",
+                        lambda alert, _parent: alerts.append(alert))
+    wait_for(lambda: shown(window, "ready"))
+    preferences = window.show_preferences()
+    preferences.delete_button.emit("clicked")
+    alerts[0].emit("response", "delete")
+    wait_for(lambda: len(alerts) == 2)
+    assert alerts[1].get_heading() == "Account Not Deleted"
+    assert "Unlock it on the main page" in alerts[1].get_body()
+    assert client.locked and client.config == CONFIG
+    assert preferences.get_can_close()

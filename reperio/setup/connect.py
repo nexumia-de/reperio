@@ -1,7 +1,10 @@
 """The step behind the setup form: create an account on an FMD Server or
-sign in to an existing one, and say in words what went wrong. Blocks
-(Argon2id, HTTP): run it in a worker thread. No GTK."""
+sign in to an existing one. Blocks (Argon2id, HTTP): run it in a worker
+thread. Also says in words what went wrong there and when an account is
+deleted. No GTK."""
 import logging
+
+from phosh_toolkit.keyring import KeyringUnavailable
 
 from reperio.fmd import errors
 from reperio.fmd.account import Account, AccountError
@@ -63,3 +66,29 @@ def describe(error, create, hosted=False):
         log.warning("the server refused: %s", error)
         return "The server could not do this"
     return "Something went wrong"
+
+
+def describe_deletion(error):
+    """The message when the account could not be deleted. Nobody entered
+    a passphrase or an address for it: the saved ones were used."""
+    if isinstance(error, KeyringUnavailable):
+        return ("The keyring is locked. Unlock it on the main page and "
+                "try again.")
+    if isinstance(error, errors.NetworkError):
+        return ("The server could not be reached. Check the network "
+                "connection and try again.")
+    if isinstance(error, errors.SecureConnectionFailed):
+        return ("No secure connection to the server. Its certificate may "
+                "not be trusted.")
+    if isinstance(error, errors.ProxyLogin):
+        return ("A proxy in front of the server asks for its own "
+                "sign-in, which Find My Device cannot do")
+    if isinstance(error, errors.Forbidden):
+        return ("The passphrase was changed on another device. Sign out, "
+                "sign in with the new passphrase and try again.")
+    if isinstance(error, errors.NotFound):
+        # Not taken as "already deleted": a proxy whose server is down
+        # may answer 404 too.
+        return ("The server does not know this account. If it was already "
+                "deleted, sign out to remove it from this phone.")
+    return describe(error, create=False)

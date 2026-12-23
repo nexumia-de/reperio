@@ -98,8 +98,8 @@ a Problem…** and **About Find My Device**. Top to bottom:
 5. **Messages From the Server**, only when there are any: the message
    as title, the time as subtitle.
 
-No bottom bar: the page has no frequent action. Sign Out is in the
-preferences.
+No bottom bar: the page has no frequent action. Sign Out and Delete
+Account are in the preferences.
 
 # Preferences
 
@@ -129,6 +129,18 @@ preferences.
   server as subtitle and a destructive **Sign Out** button, confirmed in
   an `AdwAlertDialog` (signing out cannot be undone here). It forgets
   the keys and the saved account; the account stays on the server.
+- **Delete Account**, a group of its own without a title at the end of
+  the page, so that the gap keeps it away from Sign Out: one row, "Also
+  deletes its data on the server", with a destructive **Delete…**
+  button. An `AdwAlertDialog` names the account and the server and asks
+  first, since it cannot be undone (`ui/delete_account.py`). It does not
+  ask for the passphrase: whoever holds the unlocked phone can already
+  end its being found with Sign Out. While the server works the row says
+  "Deleting…", both buttons are off and the dialog and the window stay
+  open (each request gives up after 30 seconds). Then the welcome
+  page shows with the toast "Account deleted", or a dialog "Account Not
+  Deleted" says why and nothing has changed. With a locked keyring that
+  dialog asks to unlock it on the main page first.
 
 Without an account only Appearance shows. The words are **Sign In /
 Sign Out** everywhere, as in the other apps.
@@ -140,7 +152,8 @@ fake data (user "demo-phone"): welcome, both account forms and an
 error, main page connected, connecting, failing (banner, unavailable
 commands, messages), missing autostart, the preferences with push
 working, no push service, push off and push service stopped, the Sign
-Out confirmation, dark style. No value collapses to "…".
+Out confirmation, Delete Account (question, running, failed, done),
+dark style. No value collapses to "…".
 
 # Service mode
 
