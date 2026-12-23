@@ -65,6 +65,7 @@ none of them: they use a local FMD Server.
 The local server image comes from `registry.gitlab.com` (manifests) and
 its layers from `cdn.registry.gitlab-static.net`. GitHub-hosted CI
 runners reach both. The cloud agent could read the manifest (digest
-lookup) but the layer host was blocked (403), so the integration test
-cannot run in the agent's environment until
-`cdn.registry.gitlab-static.net` is allowed.
+lookup) but the layer host was blocked (403, again on 2026-12-23), so the
+integration tests cannot run in the agent's environment until
+`cdn.registry.gitlab-static.net` is allowed. `scripts/check.sh` lists
+them there as not run.

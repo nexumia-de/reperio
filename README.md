@@ -8,7 +8,8 @@ Early stage: the app skeleton runs (`bin/reperio`, `bin/reperio --service`);
 the FMD client is not implemented yet. The design knowledge is in
 [docs/index.md](docs/index.md).
 
-Development: `PYTHONPATH=../phosh-toolkit/lib pytest`. Support
+Tests: `scripts/check.sh`, the command CI runs
+([details](docs/architecture.md#tests)). Support
 development: <https://liberapay.com/suitably>.
 
 Licence: GPL-3.0-or-later.
