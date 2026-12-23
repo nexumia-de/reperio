@@ -6,7 +6,7 @@ apart from it at the end of the page, Delete Account. Without an account
 only Appearance and SMS Commands show."""
 from gi.repository import Adw, GObject, Gtk
 
-from phosh_toolkit import style
+from phosh_toolkit import closing, style
 
 from reperio.device.wakeup.unifiedpush.summary import POLLING, with_sleep
 from reperio.setup.config import server_label
@@ -168,6 +168,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def set_deleting(self, deleting):
         """While the server deletes the account: says so, and neither the
         dialog nor its window closes, so that the result is seen."""
+        if closing.closed(self):
+            return
         self.delete_row.set_subtitle(
             "Deleting…" if deleting else DELETE_SUBTITLE)
         self.sign_out_button.set_sensitive(not deleting)

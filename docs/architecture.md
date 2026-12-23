@@ -4,7 +4,7 @@ title: Proposed architecture
 description: How Reperio is cut - a protocol core without GTK, a device service that runs commands, a GTK window for setup and state, later a controller - with module jobs, secrets and tests. A proposal, no code exists.
 tags: [architecture, design, modules, testing]
 status: draft
-generated: { by: claude-code/2.1.357, at: 2026-12-23T10:20:00Z }
+generated: { by: claude-code/2.1.357, at: 2026-12-23T16:10:00Z }
 ---
 
 # Summary
@@ -355,6 +355,32 @@ Rules: [adaptive libadwaita](../../phosh-toolkit/docs/adaptive-libadwaita.md),
   runs locate and ring locally (FMD's in-app transport).
 - No destructive action in easy reach; "Delete Account" lives in
   preferences and asks first, since it cannot be undone.
+
+## Closed pages
+
+GTK and PyGObject would keep every closed page and dialog until the app
+quits ([why](../../phosh-toolkit/docs/closed-pages.md)), and Reperio runs
+for weeks. The window follows its navigation view and dialogs with one
+`phosh_toolkit.closing.Closer`, which empties them once they are closed.
+For code in `ui/` that means:
+
+- Pages are replaced with `Window._replace_pages()`, never with
+  `nav.replace()`. It takes the focus out of the old page first: GTK
+  4.14.5 kept each page that was replaced with the focus in it (the
+  account form after a sign-in).
+- An answer that comes late (`tasks.run`, the client's `done`, a timer)
+  asks `closing.closed(self)` before it touches a widget. What it says
+  besides still counts: a sign-in that worked after Back sets the account
+  up, a test that ended shows its toast.
+- A group that its own rows call connects them with `widgets.weakly()`
+  (`SmsGroup`; it held the preferences).
+- `tests/test_closed_pages.py` opens and closes each page and dialog of
+  the app; a new one gets its case there. It watches GTK's objects
+  (`widget.weak_ref()`).
+
+Not freed: the main window itself once it is closed (nexumia-de/reperio#113),
+and what libadwaita 1.5 keeps of any closed `Adw.PreferencesDialog` (its
+own inner widgets, tried with an empty one).
 
 # Tests
 
