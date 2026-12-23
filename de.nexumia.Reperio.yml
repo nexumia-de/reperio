@@ -26,6 +26,10 @@ finish-args:
   - --system-talk-name=org.freedesktop.ModemManager1
   # bluetooth on|off: the rfkill switch of gnome-settings-daemon.
   - --talk-name=org.gnome.SettingsDaemon.Rfkill
+  # stats: addresses and Wi-Fi networks nearby, only when an SMS asks.
+  - --system-talk-name=org.freedesktop.NetworkManager
+  # bluetoothscan: Bluetooth devices nearby, only when an SMS asks.
+  - --system-talk-name=org.bluez
   # gps on|off: org.gnome.system.location enabled in the user's dconf;
   # Ring's Allow Ringing: feedbackd's allow-important.
   - --talk-name=ca.desrt.dconf

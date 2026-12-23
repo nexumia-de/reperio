@@ -8,9 +8,11 @@ import time
 import pytest
 
 from reperio.device import parser
-from reperio.device.commands import FollowUp, Registry
+from reperio.device.commands import FollowUp, Registry, State
+from reperio.device.commands.bluetoothscan import Devices
 from reperio.device.commands.locate import Locate
-from reperio.device.sms import replies
+from reperio.device.commands.stats import Address, Network
+from reperio.device.sms import alphabet, replies
 from reperio.device.sms.access import Access, hash_password
 from reperio.device.sms.handled import MAX_AGE, Handled, store
 from reperio.device.sms.transport import SmsTransport, command_line
@@ -167,9 +169,8 @@ def test_every_answer_is_cheap_and_cannot_be_a_command():
     # Longer than one SMS, but no command either.
     assert command_line(replies.help_text(parser.NAMES)) is None
     for name, args in (("ring", ()), ("lock", ()), ("lock", ("Hi",)),
-                       ("flash", ()), ("gps", ()), ("gps", ("on",)),
-                       ("bluetooth", ()), ("bluetooth", ("off",)),
-                       ("ringermode", ()), ("ringermode", ("silent",)),
+                       ("flash", ()), ("gps", ("on",)),
+                       ("bluetooth", ("off",)), ("ringermode", ("silent",)),
                        ("ringermode", ("normal",)),
                        ("ringermode", ("vibrate",))):
         texts.append(replies.done(name, args))
@@ -178,8 +179,20 @@ def test_every_answer_is_cheap_and_cannot_be_a_command():
                 Fix(1.0, 2.0, 7.6, 1766400000000)):
         texts += [replies.location(locate._answer(fix), last)
                   for last in (True, False)]
+    long = tuple(f"fmd [{n}] ^^^ \U0001f600 " + "x" * 40 for n in range(30))
+    v6 = "2001:db8:1111:2222:3333:4444:5555:6666"
+    links = tuple(Address(link, v6)
+                  for link in ("wifi", "ethernet", "vpn", "mobile"))
+    for addresses in ((), links):
+        for nearby in (None, (), long, ("fmd ring",)):
+            texts.append(replies.text("stats", Network(addresses, nearby)))
+    for names in ((), long, ("fmd ring",)):
+        for unnamed in (0, 140):
+            texts.append(replies.text("bluetoothscan",
+                                      Devices(names, unnamed)))
+    texts.append(replies.text("bluetoothscan", State("off")))
     for text in texts:
-        assert len(text) <= 160, text
+        assert alphabet.cost(text) <= 160, text
         assert set(text) <= GSM, set(text) - GSM
         assert command_line(text) is None
 
@@ -194,6 +207,59 @@ def test_location_text(monkeypatch):
         "https://www.openstreetmap.org/?mlat=52.52000&mlon=13.40500")
     monkeypatch.undo()
     time.tzset()
+
+
+# Answers in words
+
+@pytest.mark.parametrize("text, state, answer", [
+    ("fmd gps", "off", "Location services are off."),
+    ("fmd bluetooth", "on", "Bluetooth is on."),
+    ("fmd ringermode", "vibrate", "The phone only vibrates."),
+    ("fmd bluetoothscan", "off",
+     'Bluetooth is off. Send "fmd bluetooth on" first.')])
+def test_a_state_is_answered(tmp_path, text, state, answer):
+    name = text.split()[1]
+    phone = Phone(tmp_path, **{name: Command(answers=[State(state)])})
+    phone.sms(text)
+    assert phone.texts() == [answer]
+
+
+def test_stats_text():
+    nearby = ("Cafe Central", "eduroam")
+    assert replies.text("stats", Network(
+        (Address("wifi", "192.168.1.20"), Address("mobile", "10.2.3.4")),
+        nearby)) == ("Wi-Fi: 192.168.1.20\nMobile data: 10.2.3.4\n"
+                     "Wi-Fi nearby: Cafe Central, eduroam")
+    assert replies.text("stats", Network((), None)) == (
+        "Not connected.\nWi-Fi is off.")
+    assert replies.text("stats", Network((), ())) == (
+        "Not connected.\nNo Wi-Fi network nearby.")
+
+
+def test_bluetoothscan_text():
+    def text(*args):
+        return replies.text("bluetoothscan", Devices(*args))
+    assert text(("Headphones", "TV"), 3) == (
+        "Bluetooth nearby: Headphones, TV\nWithout a name: 3")
+    assert text(("TV",)) == "Bluetooth nearby: TV"
+    assert text((), 3) == "Bluetooth devices nearby: 3, none with a name."
+    assert text() == "No Bluetooth device nearby."
+
+
+def test_names_are_written_in_the_sms_alphabet():
+    for raw, plain in (("Anna\u2019s iPhone", "Anna's iPhone"),
+                       ("Caf\u00e9", "Café"), ("Cafe\u0301", "Café"),
+                       ("S\u00e3o", "Sao"), ("a\n b\tc", "a b c"),
+                       ("Home \U0001f3e0\ufe0f", "Home ?"),
+                       ("x" * 60, "x" * 32)):
+        assert alphabet.name(raw) == plain
+
+
+def test_as_many_names_as_fit():
+    text = alphabet.fit("Nearby: ", ["n" * 30] * 9, "\nEnd")
+    assert text == ("Nearby: " + ", ".join(["n" * 30] * 4)
+                    + " and 5 more\nEnd")
+    assert alphabet.cost(text) == 149
 
 
 # At most once

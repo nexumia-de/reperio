@@ -4,13 +4,15 @@ import threading
 
 import pytest
 
-from reperio.device.commands import FollowUp
+from reperio.device.commands import FollowUp, State
 from reperio.device.commands import locate as locate_module
+from reperio.device.commands.bluetoothscan import BluetoothScan, Devices
 from reperio.device.commands.flash import Flash
 from reperio.device.commands.locate import Locate
 from reperio.device.commands.lock import Lock
 from reperio.device.commands.ring import Ring, seconds
 from reperio.device.commands.ringermode import RingerMode
+from reperio.device.commands.stats import Address, Network, Stats
 from reperio.device.commands.switch import Switch
 from reperio.platform.location import Fix
 
@@ -226,13 +228,16 @@ class Target:
     def set(self, value):
         self.values.append(value)
 
+    def get(self):
+        return self.values[-1]
+
 
 def test_ringermode_maps_to_feedbackd_profiles():
     profile = Target()
     command = RingerMode(profile)
     for mode in ("normal", "vibrate", "silent"):
-        command.run((mode,))
-    command.run(())
+        assert command.run((mode,)) is None
+        assert command.run(()) == [State(mode)]
     assert profile.values == ["full", "quiet", "silent"]
     assert not RingerMode(Target(False)).available()[0]
 
@@ -240,9 +245,9 @@ def test_ringermode_maps_to_feedbackd_profiles():
 def test_switch_on_off_and_query():
     target = Target()
     command = Switch(target, "missing")
-    command.run(("on",))
-    command.run(("off",))
-    assert command.run(()) is None
+    for value in ("on", "off"):
+        assert command.run((value,)) is None
+        assert command.run(()) == [State(value)]
     assert target.values == [True, False]
     assert command.available() == (True, "")
     assert Switch(Target(False), "missing").available() == (False, "missing")
@@ -262,3 +267,34 @@ def test_flash_stopped_before_it_began_does_not_blink():
     done.set()
     Flash(torch).run((), done)
     assert torch.levels == [40]
+
+
+class Manager:
+    def available(self):
+        return True
+
+    def addresses(self):
+        return [("wifi", "192.0.2.7")]
+
+    def scan(self):
+        return ("Home",)
+
+
+def test_stats_answers_addresses_and_networks():
+    command = Stats(Manager())
+    assert command.available() == (True, "") and command.text_only
+    assert command.run(()) == [
+        Network((Address("wifi", "192.0.2.7"),), ("Home",))]
+
+
+def test_bluetoothscan_counts_what_has_no_name():
+    class Bluez:
+        found = ["TV", "", "Headphones", "TV", ""]
+
+        def scan(self):
+            return self.found
+
+    command = BluetoothScan(Bluez())
+    assert command.run(()) == [Devices(("TV", "Headphones"), 2)]
+    Bluez.found = None
+    assert command.run(()) == [State("off")]

@@ -1,7 +1,7 @@
 """`ringermode [normal|vibrate|silent]`: set the sound profile; normal
-is feedbackd's "full", vibrate its "quiet". Without an argument FMD
-only answers the current mode as text, which FMD Server cannot carry
-yet (docs/fmd-commands.md): nothing to do."""
+is feedbackd's "full", vibrate its "quiet". Without an argument the
+answer is the current mode (docs/fmd-commands.md)."""
+from reperio.device.commands import State
 from reperio.platform.sound_profile import PROFILES
 
 MODES = {"normal": "full", "vibrate": "quiet", "silent": "silent"}
@@ -21,4 +21,7 @@ class RingerMode:
     def run(self, args):
         if args:
             self._profile.set(MODES[args[0]])
-        return None
+            return None
+        profile = self._profile.get()
+        return [State(next(mode for mode, name in MODES.items()
+                           if name == profile))]

@@ -24,6 +24,10 @@ class Bluetooth:
         except DBusUnavailable:
             return False
 
+    def get(self):
+        return not self._bus.get_property(NAME, PATH, INTERFACE,
+                                          "BluetoothAirplaneMode")
+
     def set(self, on):
         self._bus.set_property(NAME, PATH, INTERFACE, "BluetoothAirplaneMode",
                                GLib.Variant("b", not on))

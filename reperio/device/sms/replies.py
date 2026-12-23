@@ -4,6 +4,11 @@ because any other one cuts an SMS from 160 characters to 70. No answer
 begins with the keyword, so none can come back as a command."""
 import time
 
+from reperio.device.commands import State
+from reperio.device.commands.bluetoothscan import Devices
+from reperio.device.commands.stats import Network
+from reperio.device.sms import alphabet
+
 GRANTED = ("Access granted. For 10 minutes you can send commands from "
            "this number without the password.")
 BAD_OPTIONS = 'This command was not understood. Send "fmd help" for a list.'
@@ -18,13 +23,19 @@ _USAGE = {
     "ring": "ring [long]",
     "lock": "lock",
     "flash": "flash",
-    "ringermode": "ringermode normal|vibrate|silent",
-    "gps": "gps on|off",
-    "bluetooth": "bluetooth on|off",
+    "ringermode": "ringermode [normal|vibrate|silent]",
+    "gps": "gps [on|off]",
+    "bluetooth": "bluetooth [on|off]",
+    "stats": "stats",
+    "bluetoothscan": "bluetoothscan",
 }
 
 _MODES = {"normal": "Sound is on.", "vibrate": "The phone only vibrates.",
           "silent": "The phone is silent."}
+
+_LINKS = {"wifi": "Wi-Fi", "ethernet": "Cable", "vpn": "VPN",
+          "mobile": "Mobile data"}
+MAX_ADDRESSES = 2  # leaves room for networks also with IPv6 addresses
 
 
 def help_text(names):
@@ -53,9 +64,6 @@ def done(name, args):
                 if args else "The screen is locked.")
     if name == "flash":
         return "The torch blinked."
-    if name in ("ringermode", "gps", "bluetooth") and not args:
-        # Nothing was changed; reading the state is not built.
-        return f'Send "fmd {_USAGE[name]}".'
     if name == "ringermode":
         return _MODES[args[0]]
     if name == "gps":
@@ -63,6 +71,44 @@ def done(name, args):
     if name == "bluetooth":
         return f"Bluetooth is {args[0]}."
     return "Done."
+
+
+def text(name, answer):
+    """One SMS for a TextAnswer of the command `name`."""
+    if isinstance(answer, State):
+        if name == "bluetoothscan":
+            return 'Bluetooth is off. Send "fmd bluetooth on" first.'
+        # The same words as after setting it.
+        return done(name, (answer.value,))
+    if isinstance(answer, Network):
+        return _network(answer)
+    if isinstance(answer, Devices):
+        return _devices(answer)
+    raise TypeError("an SMS cannot carry this answer")
+
+
+def _network(answer):
+    lines = [f"{_LINKS[a.link]}: {a.address}"
+             for a in answer.addresses[:MAX_ADDRESSES]]
+    if not lines:
+        lines.append("Not connected.")
+    if answer.nearby is None:
+        lines.append("Wi-Fi is off.")
+    elif not answer.nearby:
+        lines.append("No Wi-Fi network nearby.")
+    else:
+        lines.append("Wi-Fi nearby: ")
+        return alphabet.fit("\n".join(lines), answer.nearby)
+    return "\n".join(lines)
+
+
+def _devices(answer):
+    unnamed = answer.unnamed
+    if not answer.names:
+        return ("No Bluetooth device nearby." if not unnamed else
+                f"Bluetooth devices nearby: {unnamed}, none with a name.")
+    return alphabet.fit("Bluetooth nearby: ", answer.names,
+                        f"\nWithout a name: {unnamed}" if unnamed else "")
 
 
 def location(fix, last_known=False):

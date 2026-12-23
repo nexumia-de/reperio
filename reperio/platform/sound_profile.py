@@ -17,6 +17,12 @@ class SoundProfile:
     def available(self):
         return self._bus.has_owner(NAME)
 
+    def get(self):
+        profile = self._bus.get_property(NAME, PATH, INTERFACE, "Profile")
+        if profile not in PROFILES:
+            raise ValueError("unknown sound profile")
+        return profile
+
     def set(self, profile):
         if profile not in PROFILES:
             raise ValueError(profile)

@@ -96,7 +96,8 @@ a Problem…** and **About Find My Device**. Top to bottom:
    or lock from another phone. The answer comes by SMS, too."
 4. **Remote Commands** (`ui/commands_group.py`): plain action rows in
    task order Locate, Ring, Lock, Flash, Sound Mode, Location
-   Services, Bluetooth, each with an icon and what it does; Locate,
+   Services, Bluetooth, Network Status, Bluetooth Scan, each with an
+   icon and what it does (the last two "Answers an SMS with …"); Locate,
    Ring and Flash have **Test** (`ui/test_button.py`), which reads
    **Stop** (destructive style) while the test runs and ends it at
    once; Ring's test keeps **Stop** for its 5 seconds. A command that

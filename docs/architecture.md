@@ -67,7 +67,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/state.py` | the last accepted command time in a small JSON file |
 | `device/wakeup/` | `poll.py`, `resume.py` (the tries after a suspend) and `unifiedpush/` (`connector.py`, `distributor.py`, `push.py`: the Push setting, registration, FMD push URL; `summary.py`: its effect and details in words); each only says "check now" ([wake-up](linux-mapping.md#wake-up)) |
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
-| `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `service.py` |
+| `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `alphabet.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
 | `sms_runner.py` | the SMS setting and its running `SmsCommands`, for `client.py` ([below](#sms-transport)) |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
@@ -88,14 +88,18 @@ never left to be retried forever.
 
 As built (`device/commands/__init__.py`): a command is any object with
 `available()` answering `(True, "")` or `(False, reason)`, cheap and
-not blocking, and `run(args)` answering a list of `items.Location` or
-`items.Picture` (or nothing); `args` is the tuple of
-`device/parser.py`. An answer that takes longer is a `FollowUp` in that
+not blocking, and `run(args)` answering a list of `items.Location`,
+`items.Picture` or `TextAnswer` (or nothing); `args` is the tuple of
+`device/parser.py`. A `TextAnswer` holds what was found, not words: a
+`State`, the `Network` of `stats`, the `Devices` of `bluetoothscan`.
+`sms/replies.py` words it for one SMS. FMD Server carries no text, so the
+loop drops it with an info line, and it does not run a command that has
+`text_only = True`, because a scan would hold up the cycle for nothing. An answer that takes longer is a `FollowUp` in that
 list ([below](#answers-after-the-cycle)). `Registry.register(name, command)` takes only names
 the parser knows, `status()` gives the main page its list.
 `device/commands/defaults.py` registers `locate`, `ring`, `lock`,
-`flash`, `ringermode`, `gps` and `bluetooth` (the last two through
-`device/commands/switch.py`) on the services in `reperio/platform/` (D-Bus calls from the worker
+`flash`, `ringermode`, `gps` and `bluetooth` (these two through
+`device/commands/switch.py`), `stats` and `bluetoothscan` on the services in `reperio/platform/` (D-Bus calls from the worker
 thread, the location portal on the main loop); which mechanism each
 uses and what was checked on the phone is in
 [Linux mapping](linux-mapping.md#commands).

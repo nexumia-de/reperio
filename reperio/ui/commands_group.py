@@ -29,6 +29,10 @@ COMMANDS = {
             "Turns location services on or off"),
     "bluetooth": ("Bluetooth", "bluetooth-active-symbolic",
                   "Turns Bluetooth on or off"),
+    "stats": ("Network Status", "network-wireless-symbolic",
+              "Answers an SMS with addresses and Wi-Fi networks nearby"),
+    "bluetoothscan": ("Bluetooth Scan", "system-search-symbolic",
+                      "Answers an SMS with Bluetooth devices nearby"),
 }
 TESTABLE = ("locate", "ring", "flash")
 
