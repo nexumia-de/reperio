@@ -21,6 +21,6 @@ generated: { by: claude-code/2.1.347, at: 2026-12-15T12:00:00Z }
 
 **SMS transport** (commands by SMS from allowed numbers, without a
 server) comes early: right after goal 1, because an SMS is the most
-reliable way to reach a sleeping phone. It is built, but still needs
-an account (#79). Order and scope:
+reliable way to reach a sleeping phone. It is built and needs no
+account. Order and scope:
 [decision](decisions/scope-and-backend.md).

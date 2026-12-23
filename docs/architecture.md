@@ -69,6 +69,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/commands/` | the contract and the registry in `__init__.py`; one file per command: `available()` with a reason, `run(args)` |
 | `device/sms/` | commands by SMS ([below](#sms-transport)): `transport.py`, `access.py`, `handled.py`, `replies.py`, `service.py` |
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
+| `sms_runner.py` | the SMS setting and its running `SmsCommands`, for `client.py` ([below](#sms-transport)) |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
 | `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
@@ -197,9 +198,20 @@ the cycle ends and a `ring` sent meanwhile is not held up.
 
 # SMS transport
 
-`Client` starts `SmsCommands` (`device/sms/service.py`) beside the
-`Service`, with the same command registry, when `sms.json` says so, and
-stops it at log out; without an account it does not run (#79).
+`SmsRunner` (`sms_runner.py`), owned by `Client`, runs `SmsCommands`
+(`device/sms/service.py`) while `sms.json` says so. It needs no account
+and no keyring: `Client.start_saved()` starts it before the keyring is
+asked, so commands by SMS arrive while its password prompt is open, and
+signing out leaves it running. The `Service` and SMS share the client's
+one command registry (`Client.commands`), so **Stop Ringing** ends a ring
+from either.
+
+The process stays without a window, and the autostart entry in place,
+for an account or for SMS commands somebody may send (`Client.needed`);
+switched on without a number and password they keep nothing alive.
+`Client.sms_reachable` also asks for a modem and answers None while that
+is not known. A missing modem does not end the process: ModemManager may
+find it later.
 
 1. `platform/sms_modem.py` reads each received SMS on the main loop
    ([why at once](linux-mapping.md#sms-transport)).

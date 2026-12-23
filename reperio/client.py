@@ -2,10 +2,10 @@
 saved account, keeps the autostart entry in step, and logs out under
 the loop's lock, so that no check runs beside it. With a session bus it also runs the Push
 setting (device/wakeup/unifiedpush/push.py) and is the handler of the
-UnifiedPush connector the application exports. While an account is set
-up it runs the commands by SMS too, when the user turned them on
-(device/sms/service.py), and checks for commands whenever the phone
-wakes from suspend (platform/sleep.py). When the keyring cannot be asked
+UnifiedPush connector the application exports, and it checks for commands
+whenever the phone wakes from suspend (platform/sleep.py). Commands by
+SMS (sms_runner.py) run when the user turned them on, with or without an
+account and before the keyring is asked. When the keyring cannot be asked
 for the account's keys, `locked` says so and nothing runs until
 start_saved() is called again. Listeners are called on the GLib main
 loop whenever the state changes."""
@@ -29,8 +29,9 @@ from reperio.fmd.keys import KeyStore
 from reperio.platform.sleep import SleepWatch
 from reperio.setup import autostart
 from reperio.setup import config as setup_config
-from reperio.setup import push_config, sms_config
+from reperio.setup import push_config
 from reperio.setup.config import AccountConfig
+from reperio.sms_runner import SmsRunner
 
 log = logging.getLogger(__name__)
 
@@ -60,17 +61,24 @@ class Client:
         self.locked = False
         self._reading = None    # the read in flight, start_saved()
         self._waiting = []
-        self._sms_store = sms_store
-        self._sms_cls = sms_cls
-        self._sms_config = None
-        self._sms = None
+        self._sms = SmsRunner(lambda: self.commands, self._changed,
+                              sms_store, sms_cls)
         self._sleep_cls = sleep_cls
         self._sleep = None
 
     @property
     def needed(self):
         """Whether the process has to stay alive without a window."""
-        return self.service is not None or self.locked
+        return (self.service is not None or self.locked
+                or self._reading is not None or self._sms.active)
+
+    @property
+    def commands(self):
+        """The command registry, one for the server and SMS."""
+        if self._registry is None:
+            self._registry = defaults.registry(
+                app_id(), ring_changed=self._ring_changed)
+        return self._registry
 
     @property
     def session_only(self):
@@ -114,19 +122,16 @@ class Client:
             return
         self.config, self.locked = config, False
         account = Account(Api(config.server), config.username, self.keys)
-        registry = self._registry or defaults.registry(
-            app_id(),
-            ring_changed=self._ring_changed)
         path = self._state_path or app_dir("data", APP_ID) / "device.json"
-        self.service = self._service_cls(account, registry, State(path),
+        self.service = self._service_cls(account, self.commands,
+                                         State(path),
                                          notify=self._changed)
         self.service.start()
         self._sleep = self._sleep_cls(self.service.resumed)
         self._sleep.start()
         self._start_push(account)
-        self._apply_sms(self.sms_config())
-        if not autostart.enabled(self._home):
-            self.enable_autostart()
+        self._sms.apply()
+        self._keep_autostart()
         self._changed()
 
     def _start_push(self, account):
@@ -145,28 +150,20 @@ class Client:
 
     # Commands by SMS
 
-    def _sms_file(self):
-        if self._sms_store is None:
-            self._sms_store = sms_config.store()
-        return self._sms_store
-
     def sms_config(self):
         """The setting; replaced, never changed in place."""
-        if self._sms_config is None:
-            self._sms_config = sms_config.load(self._sms_file())
-        return self._sms_config
+        return self._sms.config
 
     def set_sms_config(self, config):
-        """Save and apply; False (and a log line) when it cannot be
-        saved: then nothing changes."""
-        try:
-            self._sms_file().save(config)
-        except OSError as error:
-            log.warning("the SMS setting could not be saved: %s",
-                        type(error).__name__)
+        """Save and apply; False when it cannot be saved: then nothing
+        changes. Without an account the app starts at login only while
+        somebody may send commands by SMS."""
+        if not self._sms.save(config):
             return False
-        self._sms_config = config
-        self._apply_sms(config)
+        if self._sms.active:
+            self._keep_autostart()
+        elif self.config is None and self._reading is None:
+            autostart.disable(self._home)
         self._changed()
         return True
 
@@ -174,22 +171,19 @@ class Client:
     def sms_modem_present(self):
         """Whether there is a modem for SMS; None: not known, also while
         SMS commands are off."""
-        return self._sms.modem_present if self._sms is not None else None
+        return self._sms.modem_present
 
-    def _apply_sms(self, config):
-        if self._sms is not None and config.enabled:
-            self._sms.update(config)
-        elif self._sms is not None:
-            self._stop_sms()
-        elif config.enabled and self.service is not None:
-            self._sms = self._sms_cls(self.service.commands, config,
-                                      self._changed)
-            self._sms.start()
+    @property
+    def sms_reachable(self):
+        """Whether a command by SMS reaches this phone; None: not known
+        yet."""
+        return self._sms.reachable
 
-    def _stop_sms(self):
-        sms, self._sms = self._sms, None
-        if sms is not None:
-            sms.stop()
+    # Autostart
+
+    def _keep_autostart(self):
+        if not autostart.enabled(self._home):
+            self.enable_autostart()
 
     def autostart_enabled(self):
         """Whether the app starts at login (the autostart entry exists)."""
@@ -221,8 +215,9 @@ class Client:
             self.push.message(token)
 
     def start_saved(self, done=None):
-        """Read the saved account in a worker and start when there is
-        one; then done(config), None without an account. When the keyring
+        """Start the commands by SMS, which need neither account nor
+        keyring; then read the saved account in a worker and start when
+        there is one; then done(config), None without an account. When the keyring
         could not be asked, `locked` is set and nothing starts until the
         next call. Every read of a locked keyring opens its password
         prompt, so call this only when the user asked for it (or once at
@@ -237,6 +232,10 @@ class Client:
         if self._reading is not None:
             return
         token = self._reading = object()
+        self._sms.apply()
+        if self._sms.active:
+            self._keep_autostart()
+            self._changed()
         tasks.run(self._read_saved,
                   lambda result, _error: self._saved_read(token, result))
 
@@ -256,18 +255,19 @@ class Client:
             done(self.config)
 
     def log_out(self, done=None):
-        """Stop, remove the autostart entry, forget the account here and
-        revoke its session on the server (worker thread)."""
+        """Stop, forget the account here and revoke its session on the
+        server (worker thread). Commands by SMS go on; without them the
+        autostart entry is removed."""
         service, self.service = self.service, None
         push, self.push = self.push, None
         config, self.config = self.config, None
         self.locked = False
         self._reading, self._waiting = None, []
-        self._stop_sms()
         sleep, self._sleep = self._sleep, None
         if sleep is not None:
             sleep.stop()
-        autostart.disable(self._home)
+        if not self._sms.active:
+            autostart.disable(self._home)
         try:
             self._store.save(AccountConfig())
         except OSError as error:
@@ -315,7 +315,7 @@ class Client:
 
     def stop_ring(self):
         """End a ring command early (worker thread: it calls D-Bus)."""
-        ring = self.service and self.service.commands.get("ring")
+        ring = self.commands.get("ring")
         if ring is not None:
             tasks.run(ring.stop, lambda *_: None)
 

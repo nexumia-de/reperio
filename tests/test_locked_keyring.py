@@ -15,7 +15,8 @@ from private_bus import wait_for  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
-from reperio.platform.keyring_notice import ID, KeyringNotice  # noqa: E402
+from reperio.platform.keyring_notice import (  # noqa: E402
+    BY_SMS, ID, KeyringNotice, NOT_AT_ALL)
 from reperio.setup import config as setup_config  # noqa: E402
 from reperio.setup import sms_config  # noqa: E402
 
@@ -205,6 +206,58 @@ def test_notice_only_without_a_window_and_once():
     notice.update(False, True)
     notice.update(False, True)
     assert app.calls == [("send", ID), ("withdraw", ID)]
+
+
+@pytest.fixture
+def notices(monkeypatch):
+    """The (title, body) of every notification made."""
+    from reperio.platform import keyring_notice
+    made = []
+
+    class Notification:
+        @staticmethod
+        def new(title):
+            made.append((title,))
+            return Notification()
+
+        def set_body(self, body):
+            made[-1] += (body,)
+
+        def set_priority(self, _priority):
+            pass
+    monkeypatch.setattr(keyring_notice.Gio, "Notification", Notification)
+    return made
+
+
+@pytest.mark.parametrize("by_sms, text", [(False, NOT_AT_ALL),
+                                          (True, BY_SMS)])
+def test_notice_says_whether_sms_still_works(notices, by_sms, text):
+    KeyringNotice(App()).update(True, False, by_sms=by_sms)
+    assert notices == [text]
+
+
+def test_notice_waits_until_the_modem_is_known(notices):
+    notice = KeyringNotice(App())
+    notice.update(True, False, by_sms=None)
+    assert notices == []
+    notice.update(True, False, by_sms=False)
+    assert notices == [NOT_AT_ALL]
+
+
+@pytest.mark.parametrize("first, then", [(True, False), (False, True)])
+def test_notice_is_corrected_when_the_modem_is_known_later(
+        notices, first, then):
+    app = App()
+    notice = KeyringNotice(app)
+    notice.update(True, False, by_sms=first)
+    notice.update(True, True, by_sms=then)   # the window says it itself
+    assert len(notices) == 1
+    notice.update(True, False, by_sms=then)
+    notice.update(True, False, by_sms=then)
+    texts = {True: BY_SMS, False: NOT_AT_ALL}
+    assert notices == [texts[first], texts[then]]
+    notice.update(False, False)
+    assert app.calls == [("send", ID), ("send", ID), ("withdraw", ID)]
 
 
 # The window

@@ -59,6 +59,7 @@ class Client:
         self.locked = self.session_only = False
         self.sms = SmsConfig()
         self.sms_modem_present = None
+        self.commands = service.commands if service is not None else None
         self.autostart = autostart
         self.can_enable = True
         self.checks = 0
@@ -66,6 +67,10 @@ class Client:
 
     def sms_config(self):
         return self.sms
+
+    @property
+    def sms_reachable(self):
+        return self.sms_modem_present if self.sms.usable else False
 
     def connect(self, listener):
         self._listeners.append(listener)
@@ -151,9 +156,9 @@ def test_autostart_banner_says_when_turning_on_fails(client):
 
 
 def test_commands_in_task_order_with_plain_words(client):
-    client.service = Service({
+    client.commands = Service({
         "lock": Command("The shell offers no way to lock the screen."),
-        "ring": Command(), "locate": Command()})
+        "ring": Command(), "locate": Command()}).commands
     page = page_for(client)
     shown = [(r.get_title(), r.get_subtitle()) for r in rows(page.commands)]
     assert shown == [("Locate", "Shows where this phone is"),
@@ -185,10 +190,14 @@ def test_preferences_without_push(client, tmp_path):
     assert signed_out == [True]
 
 
-def test_preferences_without_account_show_only_appearance(tmp_path):
-    Adw.init()
-    dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"), None)
+def test_preferences_without_account_show_sms_but_no_account(client,
+                                                             tmp_path):
+    client.config = client.service = None
+    dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"), client)
+    client.changed()
+    assert dialog.sms.get_visible()
     assert not hasattr(dialog, "instant")
+    assert not hasattr(dialog, "delete_row")
 
 
 def test_style_choice_is_applied_and_kept(tmp_path):

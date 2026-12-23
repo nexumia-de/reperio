@@ -3,7 +3,7 @@
 description and the technical state in a "Details" expander), SMS
 Commands (reperio/ui/sms_group.py), the Account row with Sign Out and,
 apart from it at the end of the page, Delete Account. Without an account
-only Appearance shows."""
+only Appearance and SMS Commands show."""
 from gi.repository import Adw, GObject, Gtk
 
 from phosh_toolkit import style
@@ -38,13 +38,16 @@ class PreferencesDialog(Adw.PreferencesDialog):
         config = client.config if client is not None else None
         if config is not None:
             page.add(self._instant_group())
+        if client is not None:
             self.sms = SmsGroup(client, self.add_toast)
             page.add(self.sms)
+        if config is not None:
             page.add(self._account_group(config))
             page.add(self._delete_group())
         self.add(page)
 
-        if config is not None:
+        self._has_account = config is not None
+        if client is not None:
             self._listener = client.connect(self._refresh)
             self.connect("closed", self._on_closed)
             self._refresh()
@@ -90,6 +93,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
     def _refresh(self):
         self.sms.refresh()
+        if not self._has_account:
+            return
         push = self._client.push
         self.push_row.set_visible(push is not None)
         for row in (self._service, self._server, self._registration):
