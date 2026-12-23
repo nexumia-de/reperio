@@ -268,7 +268,14 @@ As built (`fmd/account.py`, `fmd/keys.py`):
   next login and the user logs in with the new passphrase; `K_master`
   stays valid either way.
 - Whether the current passphrase is asked before a change or a deletion
-  is the UI's decision; the server needs only a valid token.
+  is the UI's decision; the server needs only a valid token. Delete
+  Account does not ask for it ([design](design.md#preferences)).
+- `Client.delete_account()` asks the server first, under the loop's
+  lock, and only then does what logging out does; after an error the
+  service, the keys and the push registration are as before. A 404 is an
+  error too, not "already deleted": a proxy whose server is down may
+  answer it, and the account would be called deleted while it exists.
+  The message then points to Sign Out.
 - Errors for the user are `AccountError` (invalid username, passphrase
   that is not Unicode text, account of an incompatible client, master
   key that does not open, not logged in). They are raised outside the

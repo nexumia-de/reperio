@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-23
+* **Update**: **Delete Account** at the end of the preferences (issue #74): `Client.delete_account()`, `ui/delete_account.py`, `describe_deletion()` in `setup/connect.py`. Decided: it asks once and not for the passphrase; an error, 404 included, changes nothing on the phone. [Design](design.md#preferences), [architecture](architecture.md). Verified: pytest from the button to the in-memory server, screenshots; the real server deletes an account in `tests/test_account_server.py`, which runs in CI only (its image is blocked in this session).
 * **Update**: Review of the check after waking (issue #71): the pause after a refused login is now one for the poller and for waking, grows per refusal in a row (11, 20, 30 minutes) and ends with a check that worked. Before, a phone waking every 12 minutes with an outdated passphrase could keep the account locked most of the time, the poller logged in again right after a refused check on waking, and a check that worked did not end the pause. Two checks side by side no longer keep the same server message twice. [Architecture](architecture.md). Verified with a boot clock set by hand and a fake loop, not against a server or on the phone.
 
 ## 2026-12-22

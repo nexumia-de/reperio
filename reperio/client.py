@@ -237,6 +237,23 @@ class Client:
                 self._keys.clear()
         tasks.run(work, lambda *_: (done and done(), self._emit()))
 
+    def delete_account(self, done):
+        """Delete the account on the server and then, like log_out(),
+        everything here; done(error) on the main loop, error None when it
+        worked. Until the server has agreed nothing changes: after an
+        error this phone can be found as before."""
+        service = self.service
+
+        def work():
+            with service.loop.lock:
+                service.account.delete()
+
+        def finished(_result, error):
+            if error is None:
+                self.log_out()
+            done(error)
+        tasks.run(work, finished)
+
     def _ring_changed(self, ringing):
         if self.ring_changed is not None:
             self.ring_changed(ringing)

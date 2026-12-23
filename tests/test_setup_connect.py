@@ -1,12 +1,13 @@
-"""connect() against the fake FMD Server and the messages of describe()."""
+"""connect() against the fake FMD Server and the messages of describe()
+and describe_deletion()."""
 import pytest
 
 from account_fakes import Keyring
 from reperio.fmd import errors
-from reperio.fmd.account import InvalidUsername
+from reperio.fmd.account import InvalidUsername, NotLoggedIn
 from reperio.fmd.api import Api
 from reperio.fmd.keys import KeyStore
-from reperio.setup.connect import connect, describe
+from reperio.setup.connect import connect, describe, describe_deletion
 from transport import Transport
 
 PASSPHRASE = "correct horse"
@@ -78,3 +79,20 @@ def test_free_account_is_not_told_to_check_the_address():
     assert "address" in describe(error, False)
     assert describe(error, False, hosted=True) == (
         "The server could not be reached. Check the network connection.")
+
+
+@pytest.mark.parametrize("error, words", [
+    (errors.NetworkError("dns"), "network connection and try again"),
+    (errors.SecureConnectionFailed(), "secure connection"),
+    (errors.ProxyLogin(), "proxy"),
+    (errors.CertificateRequired("", 403), "client certificate"),
+    (errors.Forbidden(), "changed on another device"),
+    (errors.NotFound(), "does not know this account"),
+    (errors.Locked(), "locked"),
+    (errors.ServerFailure("FMD Server answered 500"), "could not do this"),
+    (NotLoggedIn("Sign in again with your passphrase"), "Sign in again"),
+])
+def test_describe_deletion_names_nothing_to_enter(error, words):
+    message = describe_deletion(error)
+    assert words in message
+    assert "address" not in message and "Wrong" not in message

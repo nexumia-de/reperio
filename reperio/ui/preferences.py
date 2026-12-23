@@ -1,7 +1,9 @@
 """Preferences (docs/design.md, "Preferences"), one page: Appearance
 (Style), Instant Commands (the Push setting, its effect as the group's
 description and the technical state in a "Details" expander), SMS
-Commands (reperio/ui/sms_group.py) and the Account row with Sign Out. Without an account only Appearance shows."""
+Commands (reperio/ui/sms_group.py), the Account row with Sign Out and,
+apart from it at the end of the page, Delete Account. Without an account
+only Appearance shows."""
 from gi.repository import Adw, GObject, Gtk
 
 from phosh_toolkit import style
@@ -11,10 +13,13 @@ from reperio.setup.config import server_label
 from reperio.ui.sms_group import SmsGroup
 from reperio.ui.text import escape
 
+DELETE_SUBTITLE = "Also deletes its data on the server"
+
 
 class PreferencesDialog(Adw.PreferencesDialog):
     __gsignals__ = {
         "sign-out": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "delete-account": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, appearance_store, client=None):
@@ -36,6 +41,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self.sms = SmsGroup(client, self.add_toast)
             page.add(self.sms)
             page.add(self._account_group(config))
+            page.add(self._delete_group())
         self.add(page)
 
         if config is not None:
@@ -132,12 +138,36 @@ class PreferencesDialog(Adw.PreferencesDialog):
         row.add_prefix(Gtk.Image(
             icon_name="avatar-default-symbolic",
             accessible_role=Gtk.AccessibleRole.PRESENTATION))
-        sign_out = Gtk.Button(label="Sign Out", valign=Gtk.Align.CENTER)
-        sign_out.add_css_class("destructive-action")
-        sign_out.connect("clicked", lambda *_: self.emit("sign-out"))
-        row.add_suffix(sign_out)
+        self.sign_out_button = self._account_button("Sign Out", "sign-out")
+        row.add_suffix(self.sign_out_button)
         group.add(row)
         return group
+
+    def _delete_group(self):
+        # Without a title: the gap keeps it away from Sign Out.
+        group = Adw.PreferencesGroup()
+        self.delete_row = Adw.ActionRow(title="Delete Account",
+                                        subtitle=DELETE_SUBTITLE)
+        self.delete_button = self._account_button("Delete…",
+                                                  "delete-account")
+        self.delete_row.add_suffix(self.delete_button)
+        group.add(self.delete_row)
+        return group
+
+    def _account_button(self, label, signal):
+        button = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+        button.add_css_class("destructive-action")
+        button.connect("clicked", lambda *_: self.emit(signal))
+        return button
+
+    def set_deleting(self, deleting):
+        """While the server deletes the account: says so, and neither the
+        dialog nor its window closes, so that the result is seen."""
+        self.delete_row.set_subtitle(
+            "Deleting…" if deleting else DELETE_SUBTITLE)
+        self.sign_out_button.set_sensitive(not deleting)
+        self.delete_button.set_sensitive(not deleting)
+        self.set_can_close(not deleting)
 
 
 def _property(title):
