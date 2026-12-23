@@ -16,7 +16,7 @@ from reperio.device.wakeup import CheckFailed  # noqa: E402
 from reperio.device.wakeup.resume import RETRY_WAITS, catch_up  # noqa: E402
 from reperio.platform import sleep  # noqa: E402
 from test_poll import Check, Stop  # noqa: E402
-from test_service import Loop, make  # noqa: E402
+from test_service import Api, Loop, make  # noqa: E402
 
 
 # The tries after waking
@@ -116,16 +116,95 @@ def test_another_suspend_replaces_the_running_tries(monkeypatch):
     finish()
 
 
-def test_no_check_after_waking_while_the_login_is_refused():
-    class Refused(Loop):
-        def check_now(self):
-            self.runs += 1
+class Refusing(Loop):
+    refuse = True
+
+    def check_now(self):
+        self.runs += 1
+        if self.refuse:
             raise CheckFailed(660)
-    service, _ = make(loop=Refused())
-    service.check_now()
+
+
+@pytest.fixture
+def boot(monkeypatch):
+    """The boot clock, set by hand."""
+    now = [5000.0]
+    monkeypatch.setattr(service_module, "_boottime", lambda: now[0])
+    return now
+
+
+def wake_at(service, boot, seconds):
+    boot[0] = seconds
     service.resumed(10)
     finish()
+    return service.loop.runs
+
+
+def test_no_check_after_waking_while_the_login_is_refused(boot):
+    service, _ = make(loop=Refusing())
+    service.check_now()
+    assert wake_at(service, boot, 5659) == 1
+    assert wake_at(service, boot, 5661) == 2
+
+
+def test_the_pause_grows_with_each_refusal_like_the_pollers(boot):
+    service, _ = make(loop=Refusing())
+    checked = []
+    for minute in range(0, 180, 12):  # wakes every 12 minutes
+        before = service.loop.runs
+        if wake_at(service, boot, 5000 + minute * 60) > before:
+            checked.append(minute)
+    assert checked == [0, 12, 36, 72, 108, 144]
+
+
+def test_the_poller_keeps_the_pause_of_a_check_after_waking(boot):
+    service, _ = make(loop=Refusing())
+    assert wake_at(service, boot, 5000) == 1
+    boot[0] = 5060
+    assert service._poller.step() >= 600
     assert service.loop.runs == 1
+    boot[0] = 5661
+    service._poller.step()
+    assert service.loop.runs == 2
+
+
+def test_the_tries_after_waking_end_when_another_check_is_refused(
+        boot, monkeypatch):
+    service, _ = make(loop=Refusing())
+
+    def offline_then_refused(check, stop):
+        service.check_now()  # a push, while the tries wait
+        return catch_up(check, Stop(99))
+    monkeypatch.setattr(service_module, "catch_up", offline_then_refused)
+    assert wake_at(service, boot, 5000) == 1
+
+
+def test_a_check_that_worked_ends_the_pause(boot):
+    service, _ = make(loop=Refusing())
+    service.check_now()
+    service.loop.refuse = False
+    service.check_now()
+    assert wake_at(service, boot, 5060) == 3
+
+
+def test_checks_side_by_side_keep_a_message_once():
+    both = threading.Barrier(2)
+
+    class Slow(Api):
+        def get_messages(self, token):
+            found = [m for m in self.messages
+                     if m["uuid"] not in self.deleted]
+            try:
+                both.wait(0.3)  # a second reader sees it too
+            except threading.BrokenBarrierError:
+                pass
+            return found
+    service, _ = make(Slow([{"uuid": "u1", "unixMillis": 5, "code": 2,
+                             "text": ""}]))
+    service.resumed(10)
+    service.check_now()
+    finish()
+    assert service.loop.runs == 2 and len(service.messages) == 1
 
 
 # logind

@@ -170,9 +170,11 @@ When the phone wakes from suspend, `platform/sleep.py` calls
 `Service.resumed()`: a check in a thread of its own, tried again for
 about a minute while the network comes back
 ([why](linux-mapping.md#suspend)). Another suspend starts the tries anew.
-While the server refuses the login (`Forbidden`, `Locked`, 11 minutes on
-a clock that goes on during suspend) waking checks nothing, so a phone
-that wakes often does not keep the account locked.
+After a refused login (`Forbidden`, `Locked`) the poller and waking check
+nothing for one shared pause: 11 minutes, then 20, then 30 per refusal in
+a row, on a clock that goes on during suspend. So a phone that wakes often
+keeps the account locked no longer than one that stays awake. A check that
+worked ends the pause; a push and the user's own check do not wait for it.
 
 ## Answers after the cycle
 
