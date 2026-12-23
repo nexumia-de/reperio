@@ -205,8 +205,8 @@ def test_flow(tmp_path, monkeypatch, app):
     row.set_selected(2)
     assert push.chosen == ["off"]
 
-    # Commands by SMS: off at first, then on, changed, and off with the
-    # account; the setting stays.
+    # Commands by SMS: off at first, then on and changed; they go on
+    # without the account, and so does the start at login.
     FakeSms.made.clear()
     prefs.sms.switch.set_active(True)
     sms, = FakeSms.made
@@ -219,10 +219,11 @@ def test_flow(tmp_path, monkeypatch, app):
 
     service = client.service
     win.sign_out()
-    assert not sms.running and not asleep.running
-    assert sms_config.load(
-        sms_config.store(tmp_path / "sms.json")).usable
-    assert isinstance(nav.get_visible_page(), WelcomePage)
+    assert not asleep.running
+    assert FakeSms.made == [sms] and sms.running
+    assert client.needed and entry.is_file()
+    after = nav.get_visible_page()
+    assert isinstance(after, ReadyPage) and after is not ready
     assert not store.load().complete
     wait_for(lambda: service.account.logged_out)
     assert service.stopped and client.service is None

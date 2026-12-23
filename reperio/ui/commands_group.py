@@ -46,8 +46,9 @@ class CommandsGroup(Adw.PreferencesGroup):
         self._shown = None
         self._reasons = {}
 
-    def fill(self, service):
-        status = service.commands.status() if service is not None else {}
+    def fill(self, commands):
+        """`commands` is the client's registry; None: nothing runs."""
+        status = commands.status() if commands is not None else {}
         names = sorted(status, key=_order)
         shown = [(n, status[n][0]) for n in names]
         self._log_reasons(status)
@@ -56,13 +57,13 @@ class CommandsGroup(Adw.PreferencesGroup):
         self._shown = shown
         for row in self._rows:
             self.remove(row)
-        self._rows = [self._row(service, name, available)
+        self._rows = [self._row(commands, name, available)
                       for name, available in shown]
         for row in self._rows:
             self.add(row)
         self.set_visible(bool(self._rows))
 
-    def _row(self, service, name, available):
+    def _row(self, commands, name, available):
         title, icon, what = COMMANDS.get(name, (name.title(), "", ""))
         row = Adw.ActionRow(title=title,
                             subtitle=what if available else UNAVAILABLE)
@@ -76,7 +77,7 @@ class CommandsGroup(Adw.PreferencesGroup):
             silent = SilentModeButton(self._toast)
             row.add_suffix(silent)
             note = silent.note
-        command = service.commands.get(name) if available else None
+        command = commands.get(name) if available else None
         if command is not None and name in TESTABLE:
             row.add_suffix(RunTestButton(command, name, title, self._toast,
                                          note))

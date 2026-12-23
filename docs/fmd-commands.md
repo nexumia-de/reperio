@@ -122,7 +122,8 @@ Reperio drops a state it was asked for and does not run `stats` and
 # Over SMS
 
 `device/sms/` ([architecture](architecture.md#sms-transport)); on when
-the user turns it on in the preferences. As upstream's `SmsReceiver.kt`,
+the user turns it on in the preferences, with or without an account on
+an FMD Server. As upstream's `SmsReceiver.kt`,
 `CommandHandler.kt` and `SmsTransport.kt`[^sms]:
 
 - The SMS is `fmd [<password>] <command> <options>`; the keyword in any
