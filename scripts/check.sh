@@ -35,15 +35,22 @@ fi
 # A Git hook in a linked worktree inherits GIT_DIR, which wins over "git -C".
 # shellcheck disable=SC2046  # a list of names
 unset $(git rev-parse --local-env-vars)
-# A repository of its own first: without one, "git -C" would act on the app's.
-git init -q "$toolkit"
+# One run at a time prepares the checkout, under a lock on its folder.
+mkdir -p "$toolkit"
+exec 9<"$toolkit"
+flock 9
+# A repository of its own first: without a complete one, "git -C" would
+# act on the app's.
+git rev-parse --resolve-git-dir "$toolkit/.git" >/dev/null 2>&1 ||
+  git init -q "$toolkit"
 git -C "$toolkit" cat-file -e "$commit^{commit}" 2>/dev/null ||
   git -C "$toolkit" fetch -q --depth 1 "$url" "$commit"
-# Only when needed, so that two runs side by side do not meet at Git's lock.
+# Only when needed: another run may be testing with these files.
 if [[ $(git -C "$toolkit" rev-parse -q --verify HEAD) != "$commit" ||
       -n $(git -C "$toolkit" status --porcelain) ]]; then
   git -C "$toolkit" checkout -q --force --detach "$commit"
 fi
+exec 9<&-
 
 "$toolkit/scripts/apt-install.sh" "${packages[@]}"
 
@@ -52,6 +59,10 @@ fi
 # cloud hosts point python3 at another one.
 python=/usr/bin/$(sed -n 's/^default-version = //p' /usr/share/python3/debian_defaults)
 venv=.check-venv
+# One run at a time here too: "--clear" empties the folder, but keeps it.
+mkdir -p "$venv"
+exec 9<"$venv"
+flock 9
 # Made again when it does not work: pip is missing after an interrupted run and
 # does not start in a moved checkout; a new system Python leaves the old one.
 if [[ ! $venv/bin/python -ef $python ]] || ! "$venv/bin/pip" --version >/dev/null 2>&1; then
@@ -59,6 +70,7 @@ if [[ ! $venv/bin/python -ef $python ]] || ! "$venv/bin/pip" --version >/dev/nul
 fi
 "$venv/bin/pip" install -q --no-input --disable-pip-version-check \
   -r requirements.txt -r requirements-dev.txt
+exec 9<&-
 
 # Checks
 "$toolkit/scripts/precheck.sh"
