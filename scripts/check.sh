@@ -52,8 +52,11 @@ fi
 # cloud hosts point python3 at another one.
 python=/usr/bin/$(sed -n 's/^default-version = //p' /usr/share/python3/debian_defaults)
 venv=.check-venv
-# pip is the last thing venv puts there: without it, a run was interrupted.
-[[ -x $venv/bin/pip ]] || "$python" -m venv --clear --system-site-packages "$venv"
+# Made again when it does not work: pip is missing after an interrupted run and
+# does not start in a moved checkout; a new system Python leaves the old one.
+if [[ ! $venv/bin/python -ef $python ]] || ! "$venv/bin/pip" --version >/dev/null 2>&1; then
+  "$python" -m venv --clear --system-site-packages "$venv"
+fi
 "$venv/bin/pip" install -q --no-input --disable-pip-version-check \
   -r requirements.txt -r requirements-dev.txt
 
