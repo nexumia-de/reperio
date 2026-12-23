@@ -22,9 +22,11 @@ except (ImportError, ValueError) as error:
     pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
 
 from reperio.device.commands import Registry  # noqa: E402
-from reperio.device.wakeup.unifiedpush.summary import POLLING  # noqa: E402
+from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
+    POLLING, with_sleep)
 from reperio.setup import appearance  # noqa: E402
 from reperio.setup.config import AccountConfig  # noqa: E402
+from reperio.setup.sms_config import SmsConfig  # noqa: E402
 
 CONFIG = AccountConfig(server="https://server.fmd-foss.org",
                        username="demo-phone")
@@ -55,10 +57,15 @@ class Client:
         self.push = None
         self.config = CONFIG
         self.locked = self.session_only = False
+        self.sms = SmsConfig()
+        self.sms_modem_present = None
         self.autostart = autostart
         self.can_enable = True
         self.checks = 0
         self._listeners = []
+
+    def sms_config(self):
+        return self.sms
 
     def connect(self, listener):
         self._listeners.append(listener)
@@ -169,7 +176,7 @@ def test_messages_only_when_there_are_any(client):
 def test_preferences_without_push(client, tmp_path):
     dialog = PreferencesDialog(appearance.store(tmp_path / "a.json"),
                                client)
-    assert dialog.instant.get_description() == POLLING
+    assert dialog.instant.get_description() == with_sleep(POLLING)
     assert not dialog.push_row.get_visible()
     assert dialog._autostart.get_subtitle() == "Yes"
     signed_out = []

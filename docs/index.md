@@ -8,7 +8,7 @@ okf_version: "0.2"
 (OKF v0.2) bundle of Reperio, the Find My Device app for Phosh. One file
 per concept. Shared knowledge (device, UI rules, CI) is in
 [phosh-toolkit's docs](../../phosh-toolkit/docs/index.md). Change
-history: [log.md](log.md).
+history: [log.d](log.d/), until 2026-12 [log.md](log.md).
 
 # Product
 

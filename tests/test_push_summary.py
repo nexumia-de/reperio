@@ -1,6 +1,6 @@
 """The words of the Instant Commands group for each push state."""
-from reperio.device.wakeup.unifiedpush.summary import (AT_ONCE, POLLING,
-                                                       describe)
+from reperio.device.wakeup.unifiedpush.summary import (
+    ASLEEP, AT_ONCE, POLLING, describe, with_sleep)
 
 KDE = "org.unifiedpush.Distributor.kde"
 ENDPOINT = "https://unifiedpush.kde.org/abc"
@@ -40,3 +40,9 @@ def test_waiting_states():
     assert make(looked=False).effect == "Looking for a push service…"
     assert make(endpoint="").effect == "Setting up instant commands…"
     assert make(uploaded=False).registration == "Not yet sent to the server"
+
+
+def test_what_to_expect_while_the_phone_sleeps():
+    assert with_sleep(AT_ONCE) == f"{AT_ONCE}. {ASLEEP}"
+    assert with_sleep("Looking…") == f"Looking… {ASLEEP}"
+    assert not ASLEEP.endswith(".")

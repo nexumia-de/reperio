@@ -17,6 +17,7 @@ from reperio.device.commands import Registry  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.platform.keyring_notice import ID, KeyringNotice  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
+from reperio.setup import sms_config  # noqa: E402
 
 CONFIG = setup_config.AccountConfig("https://fmd.example.org", "alice")
 
@@ -67,6 +68,22 @@ class Service:
     def stop(self):
         pass
 
+    def resumed(self, slept):
+        pass
+
+
+class Sleep:
+    """In place of SleepWatch, which listens on the system bus."""
+
+    def __init__(self, resumed):
+        pass
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
 
 @pytest.fixture
 def keyring():
@@ -81,7 +98,8 @@ def client(tmp_path, keyring):
     store.save(CONFIG)
     return Client(store, KeyStore(keyring), registry=Registry(),
                   state_path=tmp_path / "device.json", service_cls=Service,
-                  home=tmp_path)
+                  home=tmp_path, sms_store=sms_config.store(
+                      tmp_path / "sms.json"), sleep_cls=Sleep)
 
 
 def read(client):

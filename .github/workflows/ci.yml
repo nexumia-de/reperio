@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nexumia-de/phosh-toolkit
-          ref: 062e05815f467947e56bd5816835d64608e2d8a5 # nexumia-de/phosh-toolkit#159, not in a tag yet
+          ref: 1fd3820fed8ac871e468f9a6894a98dc8f6cbb03 # v0.18.0
           path: phosh-toolkit
       - name: Install dependencies
         # The runner image's package index goes stale when Ubuntu replaces
@@ -46,7 +46,7 @@ jobs:
   flatpak:
     permissions:
       contents: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@a74da6925d529501d48faa96d03c0a419f0b905f # v0.14.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@8ce45addcb6f717e48f46230443a6bb15eadc98a # v0.15.0
     with:
       manifest: de.nexumia.Reperio.yml
       release: true

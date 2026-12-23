@@ -38,15 +38,17 @@ class LocateSearch(FollowUp):
     def stop(self):
         self._events.put(_STOP)
 
-    def run(self, post):
+    def run(self, post, few=False):
+        """`few`: at most the first fix, a good enough one or the best
+        one at the end, and the end's only when it is worth it."""
         stop_locator = self._locator.start(
             self._events.put, lambda _message: self._events.put(_FAILED))
         try:
-            self._search(post)
+            self._search(post, few)
         finally:
             stop_locator()
 
-    def _search(self, post):
+    def _search(self, post, few):
         """A post that failed counts as not posted: the next better fix
         or the end of the search tries again."""
         begin = time.monotonic()
@@ -69,13 +71,15 @@ class LocateSearch(FollowUp):
                         continue
                 break
             best = event
-            if self._worth_posting(best, posted) and post(self._answer(best)):
+            if (self._worth_posting(best, posted, few)
+                    and post(self._answer(best))):
                 posted = best
                 if best.accuracy <= self._good_enough_m:
                     return
         if best is None:
             raise LookupError("no location fix")  # for the log
-        if best is not posted:
+        if best is not posted and (
+                not few or self._worth_posting(best, posted)):
             post(self._answer(best))
 
     def _next(self, deadline):
@@ -86,6 +90,6 @@ class LocateSearch(FollowUp):
         except queue.Empty:
             return None
 
-    def _worth_posting(self, fix, posted):
+    def _worth_posting(self, fix, posted, few=False):
         return (posted is None or fix.accuracy <= self._good_enough_m
-                or fix.accuracy <= posted.accuracy * WORTH_POSTING)
+                or not few and fix.accuracy <= posted.accuracy * WORTH_POSTING)

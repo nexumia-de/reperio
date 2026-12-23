@@ -6,6 +6,8 @@ tags: [linux, phosh, flatpak, commands, push, background]
 status: draft
 generated: { by: claude-code/2.1.345, at: 2026-12-22T12:00:00Z }
 sources:
+  - id: wake-windows
+    resource: https://github.com/nexumia-de/android_translation_layer/blob/phosh/docs/decisions/wake-windows.md
   - id: push
     resource: https://gitlab.com/fmd-foss/website/-/blob/161a7ff8c620711c2aef8eff4e270603a9a6e31a/docs/02-fmd-android/15-push.md
   - id: userrepo
@@ -59,7 +61,7 @@ done by an agent session with access to the phone, as for the
 | `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`) | `--talk-name=org.gnome.SettingsDaemon.Rfkill` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
 | `nodisturb` | Phosh has no Do Not Disturb mode apart from the feedbackd profile, which `ringermode silent` sets; `ring` overrides it anyway | - | not offered |
 | `flash` | the torch LED (first `/sys/class/leds/*:flash` or `*:torch`, `white:flash` on the phone, max 255) through logind `Session.SetBrightness("leds", <led>, <value>)` like Phosh's torch tile; the session is the user's `Display` (`/org/freedesktop/login1/user/self`), because the Flatpak's process is in no login session. Ten blinks of 0.5 s on and 0.5 s off at full brightness, then the old brightness (`FlashCommand.kt` at fmd-android 39b8e003) | `--system-talk-name=org.freedesktop.login1` | built; checked on the phone 2026-12-16 (ten blinks from the Flatpak, brightness 0 again afterwards) |
-| `stats`, `bluetoothscan`, `help` | NetworkManager (addresses, Wi-Fi scan), BlueZ discovery, the command list; they answer only text, which FMD Server cannot carry yet ([commands](fmd-commands.md#over-fmd-server)) | system bus: NetworkManager, BlueZ | later, with the SMS transport |
+| `stats`, `bluetoothscan`, `help` | NetworkManager (addresses, Wi-Fi scan), BlueZ discovery, the command list; they answer only text, which FMD Server cannot carry yet ([commands](fmd-commands.md#over-fmd-server)) | system bus: NetworkManager, BlueZ | later, over SMS (#80); `help` is built for SMS |
 | `camera` | camera portal or libcamera through PipeWire | camera portal asks the user | hard without a person tapping "allow"; later |
 | `delete` | see below | - | not planned |
 
@@ -172,16 +174,73 @@ login and the registration state, e.g. "Refused (ACTION_REQUIRED)"
 
 ## Suspend
 
-A phone in suspend holds no connection and runs no timer. On the
-owner's Fairphone 6 idle suspend is off (2026-12-16), so the phone does
-not suspend by itself, and polling every 5 minutes and push reach it
-whenever it has a network. **What the client relies on:** an awake
-phone. It does not rely on network traffic waking a suspended phone.
-Android wakes for push through the modem. Whether Wi-Fi or mobile data
-wake the Fairphone under postmarketOS is not known. This needs a
-measurement once suspend is on (#71, roadmap goal 3). An SMS wakes the
-modem and through it the phone, which makes the SMS transport (#70)
-the most reliable channel for a sleeping phone.
+A phone in suspend holds no connection and runs no timer. **What the
+client relies on:** an awake phone; polling every 5 minutes and push
+reach it whenever it has a network.
+
+| Question | Answer | Known from |
+|---|---|---|
+| Does the Fairphone 6 suspend by itself? | not while idle suspend is off | phone, 2026-12-16; on 2026-11-03 it had not suspended once in 2 days 7 hours, and gnome-session held a sleep inhibitor[^wake-windows] |
+| After how long, once it is on? | **not measured** | #85 |
+| Does the poll timer wake it? | no: its wait runs on `CLOCK_MONOTONIC`, which stands still in suspend, and a timer that wakes the phone needs `CAP_WAKE_ALARM`, which an app does not have | clocks; `EPERM` on the phone, 2026-11-03[^wake-windows] |
+| Does a push over Wi-Fi or mobile data wake it? | **not measured** | #85 |
+| Does an SMS or a call wake it? | expected, through the modem, which would make SMS the most reliable channel for a sleeping phone; **not measured** | #85 |
+| How long until a command arrives after waking? | checked at once, then again after 2, 3, 5, 10, 20 and 20 s while the network comes back; how long that takes is **not measured** | tests with a fake logind; #85 |
+
+**After waking.** The poller's wait goes on where it stopped, so by
+itself it would check up to 5 minutes after the phone woke (up to 30
+after failed checks). `platform/sleep.py` therefore listens to logind's
+`PrepareForSleep` signal on the system bus and `Service.resumed()` runs
+`device/wakeup/resume.py`. The manifest's
+`--system-talk-name=org.freedesktop.login1`, there for the torch, is what
+lets the signal into the sandbox: behind `xdg-dbus-proxy` 0.1.5 it
+arrived with that rule and not without it (private bus, 2026-12-22). A
+suspend that does not go through logind (written to `/sys/power/state`)
+is not noticed; then the poller's wait goes on as before. Reperio
+neither keeps the phone awake nor wakes it.
+
+Preferences say below **Instant Commands** that commands may not arrive
+while the phone sleeps (`ASLEEP` in
+`device/wakeup/unifiedpush/summary.py`): "may", because the push rows
+above are open.
+
+### Measuring on the phone
+
+Not done yet (#85). It needs an account, a push service and a second
+device with the web interface. Reperio logs `awake after N s of suspend`
+and `server reached N s after waking (try N)`, and for a push `push
+message: checking for commands`; no command, place or number is in them.
+
+1. Is idle suspend on, and has the phone suspended since boot?
+
+   ```sh
+   gsettings list-recursively org.gnome.settings-daemon.plugins.power | grep sleep-inactive
+   ```
+
+   ```sh
+   cat /sys/power/suspend_stats/success
+   ```
+
+   ```sh
+   systemd-inhibit --list
+   ```
+
+2. Unplug the phone, let it suspend by itself (or `systemctl suspend`),
+   wait two minutes without touching it, then do **one** thing and note
+   the time: send `ring` from the web interface with the phone on Wi-Fi;
+   the same on mobile data; an SMS; a call. Wait five minutes before
+   waking it with the power button. A phone that rang by itself was
+   woken.
+3. Compare the times. The kernel's lines say when it slept, Reperio's
+   what it did after waking.
+
+   ```sh
+   journalctl -b -o short-precise | grep -E 'PM: suspend|reperio'
+   ```
+
+4. Repeat each one three times: a phone also wakes for reasons of its
+   own. Where the kernel has it, `/sys/power/pm_wakeup_irq` holds the
+   interrupt that woke it last; `/proc/interrupts` names it.
 
 # Background running
 
@@ -205,11 +264,27 @@ The device client must run from login without a window.
 # SMS transport
 
 ModemManager delivers and sends SMS over the system bus
-(`org.freedesktop.ModemManager1`, Messaging interface). Reperio would
-only react to texts that start with the keyword and must not delete
-others. Access rules as in FMD: allowlist and password with a
-temporary allowlist ([commands](fmd-commands.md#transports)). Built
-early, right after the server route ([roadmap](roadmap.md)).
+(`org.freedesktop.ModemManager1`, Messaging interface). Built (#70):
+`reperio/platform/sms_modem.py` (modems, signals, sending) and
+`sms_reader.py` (one received SMS); what happens with the text is in
+[commands](fmd-commands.md#over-sms). Tested against a fake
+ModemManager on a private bus (`tests/fake_modem_manager.py`), which
+says nothing about Chatty's speed, polkit or the real modem; the check
+on the phone is #78.
+
+- A modem counts when it has the Messaging interface, which comes only
+  after the SIM is unlocked; it is followed through the object manager
+  (`GetManagedObjects`, `InterfacesAdded`, `InterfacesRemoved`), and
+  ModemManager itself through the owner of its name.
+- Only an SMS of `PduType` deliver (1, CDMA 32) in state `received` (3)
+  counts, `receiving` (2) is followed (`ModemManager-enums.h` 1.23.4).
+  `Timestamp` is ISO 8601 with a zone.
+- Sending is `Messaging.Create` with `number` and `text`, then
+  `Sms.Send`, on the modem the command came in on. ModemManager splits
+  a long text itself. The SMS object that was sent stays with
+  ModemManager until it restarts, because Reperio never calls `Delete`.
+- The journal has the time from `Added` to the answer of `GetAll`, or
+  that the SMS was gone or deleted first; never number or text.
 
 Checked on the phone 2026-12-16, read-only (ModemManager 1.25.95 git
 snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
@@ -237,16 +312,16 @@ snapshot, Chatty 0.8.9, mmsd-tng 2.6.4; no SMS sent or deleted)[^phone]:
   `receiving` (multipart) watch its `PropertiesChanged` until
   `received`. Chatty first does a `List` call and builds proxies
   before it deletes, so a direct `GetAll` should normally come first.
-  **Not measured**: there is no SMS reader yet. The first SMS through
-  Reperio's reader on the phone measures it (#70).
+  **Not measured**: the first SMS through Reperio's reader on the
+  phone does it (#78).
 - When Chatty is not running, received SMS stay in the modem; Reperio
-  lists them at start. Reperio never calls `Delete`, so it needs no
-  polkit action.
+  lists them at start. Reading needs no polkit action; sending an
+  answer does (**unverified** from the Flatpak, #78).
 - **Inference:** mmsd-tng, which also listens, only takes WAP push SMS
   (MMS notifications), not text messages.
 - Flatpak: `--system-talk-name=org.freedesktop.ModemManager1` (talk
   covers method calls and the name's signals); **unverified** from
-  inside the sandbox, checked with the reader (#70).
+  inside the sandbox (#78).
 
 # Secrets after boot
 
@@ -333,7 +408,11 @@ Checked 2026-12-22 without a phone: `reperio --service` with libsecret
 0.21.4's file backend and a mock Secret portal on a private bus. The
 portal refused once: the process stayed and notified, with one
 `RetrieveSecret` call. Activated again with the portal answering: a
-second call, the client started, the notification was withdrawn.
+second call, the client started, the notification was withdrawn. On
+2026-12-23 the same with gnome-keyring 46.1 itself behind a stand-in for
+xdg-desktop-portal, its prompt failing. Outside a Flatpak, libsecret asks
+the Secret Service instead, and a login keyring never unlocked since login
+reads as "no account" (nexumia-de/phosh-toolkit#172).
 
 Not run end to end: Reperio had no account on the phone when it was
 checked. The first reboot with an account set up confirms the chain in
@@ -379,5 +458,6 @@ desktop too.
 [^phosh-portals]: `data/phosh-portals.conf` in Phosh v0.58.0.
 [^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
 [^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
+[^wake-windows]: Measured on the owner's phone for ATL: `suspend_stats`, the inhibitor and `timerfd_create`.
 [^sandbox]: UnifiedPush, "Sandbox Linux apps": a Flatpak app owns its own id without `--own-name`.
 [^fmd-up]: `UnifiedPushService.kt` in FMD Android: `onNewEndpoint` uploads the endpoint, `onUnregistered` uploads `""`, `onMessage` downloads the commands.

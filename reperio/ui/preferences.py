@@ -1,13 +1,14 @@
 """Preferences (docs/design.md, "Preferences"), one page: Appearance
 (Style), Instant Commands (the Push setting, its effect as the group's
-description and the technical state in a "Details" expander) and the
-Account row with Sign Out. Without an account only Appearance shows."""
+description and the technical state in a "Details" expander), SMS
+Commands (reperio/ui/sms_group.py) and the Account row with Sign Out. Without an account only Appearance shows."""
 from gi.repository import Adw, GObject, Gtk
 
 from phosh_toolkit import style
 
-from reperio.device.wakeup.unifiedpush.summary import POLLING
+from reperio.device.wakeup.unifiedpush.summary import POLLING, with_sleep
 from reperio.setup.config import server_label
+from reperio.ui.sms_group import SmsGroup
 from reperio.ui.text import escape
 
 
@@ -32,6 +33,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         config = client.config if client is not None else None
         if config is not None:
             page.add(self._instant_group())
+            self.sms = SmsGroup(client, self.add_toast)
+            page.add(self.sms)
             page.add(self._account_group(config))
         self.add(page)
 
@@ -80,6 +83,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         return group
 
     def _refresh(self):
+        self.sms.refresh()
         push = self._client.push
         self.push_row.set_visible(push is not None)
         for row in (self._service, self._server, self._registration):
@@ -87,10 +91,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._autostart.set_subtitle(
             "Yes" if self._client.autostart_enabled() else "No")
         if push is None:
-            self.instant.set_description(POLLING)
+            self.instant.set_description(with_sleep(POLLING))
             return
         summary = push.summary()
-        self.instant.set_description(escape(summary.effect))
+        self.instant.set_description(
+            escape(with_sleep(summary.effect)))
         self._service.set_subtitle(escape(summary.service))
         self._server.set_subtitle(escape(summary.server))
         self._server.set_visible(bool(summary.server))

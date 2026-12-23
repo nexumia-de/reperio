@@ -28,6 +28,7 @@ from reperio.device.wakeup.unifiedpush.summary import (  # noqa: E402
 from reperio.fmd import errors  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
+from reperio.setup import sms_config  # noqa: E402
 
 
 def wait_for(condition, seconds=5):
@@ -57,6 +58,9 @@ class FakeService:
         self.stopped = True
 
     def wake(self):
+        pass
+
+    def resumed(self, slept):
         pass
 
 
@@ -90,6 +94,41 @@ class FakePush:
         self.forgotten = True
 
 
+class FakeSms:
+    made = []
+
+    def __init__(self, commands, config, changed):
+        self.commands, self.configs = commands, [config]
+        self.changed = changed
+        self.running = None
+        self.modem_present = None
+        self.made.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+    def update(self, config):
+        self.configs.append(config)
+
+
+class FakeSleep:
+    made = []
+
+    def __init__(self, resumed):
+        self.resumed = resumed
+        self.running = None
+        self.made.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+
 @pytest.fixture
 def app():
     Adw.init()
@@ -99,6 +138,7 @@ def app():
 def test_flow(tmp_path, monkeypatch, app):
     keys = KeyStore(Keyring())
     calls = []
+    FakeSleep.made.clear()
 
     def fake_connect(server, username, passphrase, create, token, keys):
         calls.append((server, username, create, token))
@@ -109,7 +149,9 @@ def test_flow(tmp_path, monkeypatch, app):
     client = Client(store, keys, registry=Registry(),
                     state_path=tmp_path / "device.json",
                     service_cls=FakeService, home=tmp_path,
-                    bus=object(), push_cls=FakePush)
+                    bus=object(), push_cls=FakePush,
+                    sms_store=sms_config.store(tmp_path / "sms.json"),
+                    sms_cls=FakeSms, sleep_cls=FakeSleep)
     win = window_module.Window(None, store=store, keys=keys, client=client)
     nav = win._nav
     wait_for(lambda: isinstance(nav.get_visible_page(), WelcomePage))
@@ -132,6 +174,8 @@ def test_flow(tmp_path, monkeypatch, app):
     assert store.load().username == "alice"
 
     assert client.service.started
+    asleep, = FakeSleep.made
+    assert asleep.running and asleep.resumed == client.service.resumed
     assert (tmp_path / ".config" / "autostart").is_dir()
 
     push = client.push
@@ -154,13 +198,30 @@ def test_flow(tmp_path, monkeypatch, app):
     row = prefs.push_row
     assert row.get_visible() and row.get_selected() == 0
     assert row.get_subtitle() in (None, "")
-    assert prefs.instant.get_description() == "Commands arrive at once"
+    assert prefs.instant.get_description() == (
+        "Commands arrive at once. While the phone sleeps, commands may not "
+        "arrive until it wakes up")
     assert row.get_model().get_string(1) == "KUnifiedPush"
     row.set_selected(2)
     assert push.chosen == ["off"]
 
+    # Commands by SMS: off at first, then on, changed, and off with the
+    # account; the setting stays.
+    FakeSms.made.clear()
+    prefs.sms.switch.set_active(True)
+    sms, = FakeSms.made
+    assert sms.running and sms.commands is client.service.commands
+    prefs.sms.add_number("+491711234567")
+    assert FakeSms.made == [sms]
+    assert sms.configs[-1].numbers == ["+491711234567"]
+    wait_for(ready.sms_row.get_visible)
+    assert "allowed number" in ready.sms_row.get_subtitle()
+
     service = client.service
     win.sign_out()
+    assert not sms.running and not asleep.running
+    assert sms_config.load(
+        sms_config.store(tmp_path / "sms.json")).usable
     assert isinstance(nav.get_visible_page(), WelcomePage)
     assert not store.load().complete
     wait_for(lambda: service.account.logged_out)

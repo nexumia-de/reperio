@@ -18,8 +18,12 @@ finish-args:
   - --socket=pulseaudio
   - --talk-name=org.gnome.ScreenSaver
   - --system-talk-name=org.freedesktop.UPower
-  # flash: the torch LED through logind's Session.SetBrightness.
+  # flash: the torch LED through logind's Session.SetBrightness; its
+  # PrepareForSleep signal tells when the phone woke from suspend.
   - --system-talk-name=org.freedesktop.login1
+  # Commands by SMS: ModemManager, which receives and sends them
+  # (reperio/platform/sms_modem.py).
+  - --system-talk-name=org.freedesktop.ModemManager1
   # bluetooth on|off: the rfkill switch of gnome-settings-daemon.
   - --talk-name=org.gnome.SettingsDaemon.Rfkill
   # gps on|off: org.gnome.system.location enabled in the user's dconf;
@@ -53,9 +57,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/phosh-toolkit.git
-        # Commit of nexumia-de/phosh-toolkit#159 (Keyring.read), not in a
-        # tag yet: replace with the first tag after v0.17.0.
-        commit: 062e05815f467947e56bd5816835d64608e2d8a5
+        tag: v0.18.0
+        commit: 1fd3820fed8ac871e468f9a6894a98dc8f6cbb03
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$
