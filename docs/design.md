@@ -186,5 +186,7 @@ again activates the running instance and opens the window.
 When the keyring stays locked at login, a notification says "This Phone
 Cannot Be Found" / "The keyring could not be unlocked. Open Find My
 Device to try again." (`platform/keyring_notice.py`); while SMS commands
-are on, its title is "Commands Arrive Only by SMS". A tap opens the
-window, which asks the keyring again.
+are on, its title is "Commands Arrive Only by SMS". It waits until
+ModemManager has said whether there is a modem; when one is found or lost
+later, the corrected text replaces it. A tap opens the window, which asks
+the keyring again.

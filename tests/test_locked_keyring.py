@@ -208,26 +208,56 @@ def test_notice_only_without_a_window_and_once():
     assert app.calls == [("send", ID), ("withdraw", ID)]
 
 
-@pytest.mark.parametrize("by_sms, text", [(False, NOT_AT_ALL),
-                                          (True, BY_SMS)])
-def test_notice_says_whether_sms_still_works(monkeypatch, by_sms, text):
+@pytest.fixture
+def notices(monkeypatch):
+    """The (title, body) of every notification made."""
     from reperio.platform import keyring_notice
-    shown = []
+    made = []
 
     class Notification:
         @staticmethod
         def new(title):
-            shown.append(title)
+            made.append((title,))
             return Notification()
 
         def set_body(self, body):
-            shown.append(body)
+            made[-1] += (body,)
 
         def set_priority(self, _priority):
             pass
     monkeypatch.setattr(keyring_notice.Gio, "Notification", Notification)
+    return made
+
+
+@pytest.mark.parametrize("by_sms, text", [(False, NOT_AT_ALL),
+                                          (True, BY_SMS)])
+def test_notice_says_whether_sms_still_works(notices, by_sms, text):
     KeyringNotice(App()).update(True, False, by_sms=by_sms)
-    assert tuple(shown) == text
+    assert notices == [text]
+
+
+def test_notice_waits_until_the_modem_is_known(notices):
+    notice = KeyringNotice(App())
+    notice.update(True, False, by_sms=None)
+    assert notices == []
+    notice.update(True, False, by_sms=False)
+    assert notices == [NOT_AT_ALL]
+
+
+@pytest.mark.parametrize("first, then", [(True, False), (False, True)])
+def test_notice_is_corrected_when_the_modem_is_known_later(
+        notices, first, then):
+    app = App()
+    notice = KeyringNotice(app)
+    notice.update(True, False, by_sms=first)
+    notice.update(True, True, by_sms=then)   # the window says it itself
+    assert len(notices) == 1
+    notice.update(True, False, by_sms=then)
+    notice.update(True, False, by_sms=then)
+    texts = {True: BY_SMS, False: NOT_AT_ALL}
+    assert notices == [texts[first], texts[then]]
+    notice.update(False, False)
+    assert app.calls == [("send", ID), ("send", ID), ("withdraw", ID)]
 
 
 # The window

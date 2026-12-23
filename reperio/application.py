@@ -111,7 +111,7 @@ class Application(Adw.Application):
         # after log out, or when it was started at login for nothing.
         self._keyring_notice.update(
             self.client.locked, self.props.active_window is not None,
-            by_sms=self.client.sms_reachable is not False)
+            by_sms=self.client.sms_reachable)
         needed = self.client.needed
         if needed and not self._held:
             self.hold()
