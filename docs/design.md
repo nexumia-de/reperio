@@ -29,11 +29,16 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 
 # Setup
 
-- **Welcome** (`ui/welcome.py`): status page "Find This Phone"; the
+- **Welcome** (`ui/welcome.py`), while there is neither an account nor
+  anybody who may send commands by SMS: status page "Find This Phone"; the
   header bar shows no title (the status page says it). Bottom bar with
   **Create Free Account** (suggested-action, caption "on
   server.fmd-foss.org, run by the FMD team") and the flat **Use Own
-  Server** ([decision](decisions/hosted-server-suggested.md)). Plain
+  Server** ([decision](decisions/hosted-server-suggested.md)) and **Use
+  SMS Only**, which opens the preferences; as soon as a number or a
+  password is set there, the main page replaces this one behind them.
+  The main page without an account opens the same page as "Find It on the
+  Web", without the SMS button. Plain
   buttons 48 px high, not `pill` ([adaptive rule 10](../../phosh-toolkit/docs/adaptive-libadwaita.md)).
 - **Account** (`ui/account_page.py`), pushed: linked toggle **New
   Account** / **Existing Account**; for the free account a group with
@@ -49,7 +54,8 @@ An `AdwApplicationWindow` with one `AdwNavigationView`. Minimum size
 
 # Main page
 
-`ui/ready.py`, after the toolkit's
+`ui/ready.py`, shown with an account or while somebody may send commands
+by SMS, after the toolkit's
 [page composition](../../phosh-toolkit/docs/design.md) rules. Header
 "Find My Device"; the main menu has **Preferences** (Ctrl+,), **Report
 a Problem…** and **About Find My Device**. Top to bottom:
@@ -72,12 +78,22 @@ a Problem…** and **About Find My Device**. Top to bottom:
    | starting | location, `dimmed` | Connecting… | – |
    | failing | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the server can be reached again |
    | keyring locked | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the keyring is unlocked |
+   | failing or locked, SMS works | location, `accent` | This Phone Can Be Found | Commands arrive only by SMS until the server is back / the keyring is unlocked |
+   | no account, SMS works | location, `accent` | This Phone Can Be Found | By SMS, also without internet |
+   | no account, modem not known yet | location, `dimmed` | Connecting… | – |
+   | no account, no modem | warning, `warning` | This Phone Cannot Be Found Right Now | No modem that can send SMS was found |
+
+   SMS works when the setting is on, a number or password is set and
+   ModemManager has a modem for SMS (`Client.sms_reachable`). The banners
+   stay: the server or the keyring is still a problem.
 
 3. **When It Is Lost**, described "Open the web address on another
    device and sign in with your username and passphrase": `.property`
    rows **Web Address** (activatable, external-link icon, opens the
    server) and **Username** (selectable); **By SMS** says what to send
-   when SMS commands are on and somebody may send them.
+   when SMS commands are on and somebody may send them. Without an
+   account only that row, described "Send a command such as locate, ring
+   or lock from another phone. The answer comes by SMS, too."
 4. **Remote Commands** (`ui/commands_group.py`): plain action rows in
    task order Locate, Ring, Lock, Flash, Sound Mode, Location
    Services, Bluetooth, each with an icon and what it does; Locate,
@@ -95,7 +111,9 @@ a Problem…** and **About Find My Device**. Top to bottom:
    names the setting and shows the app id to add, never a command that
    overwrites the list. Until allowed, the Test toast points to the
    info button.
-5. **Messages From the Server**, only when there are any: the message
+5. **On the Web**, only without an account: **Add Account…** opens the
+   setup.
+6. **Messages From the Server**, only when there are any: the message
    as title, the time as subtitle.
 
 No bottom bar: the page has no frequent action. Sign Out and Delete
@@ -127,7 +145,10 @@ Account are in the preferences.
   that can be used and say below it what is wrong.
 - **Account**: one row with an avatar icon, the username as title, the
   server as subtitle and a destructive **Sign Out** button, confirmed in
-  an `AdwAlertDialog` (signing out cannot be undone here). It forgets
+  an `AdwAlertDialog` (signing out cannot be undone here). It says, as
+  the question of Delete Account does, that the phone can then no longer
+  be found, or only by SMS: SMS commands go on without the account, and
+  the main page stays. It forgets
   the keys and the saved account; the account stays on the server.
 - **Delete Account**, a group of its own without a title at the end of
   the page, so that the gap keeps it away from Sign Out: one row, "Also
@@ -138,11 +159,11 @@ Account are in the preferences.
   end its being found with Sign Out. While the server works the row says
   "Deleting…", both buttons are off and the dialog and the window stay
   open (each request gives up after 30 seconds). Then the welcome
-  page shows with the toast "Account deleted", or a dialog "Account Not
+  page (with SMS commands on, the main page) shows with the toast "Account deleted", or a dialog "Account Not
   Deleted" says why and nothing has changed. With a locked keyring that
   dialog asks to unlock it on the main page first.
 
-Without an account only Appearance shows. The words are **Sign In /
+Without an account only Appearance and SMS Commands show. The words are **Sign In /
 Sign Out** everywhere, as in the other apps.
 
 # Screenshots
@@ -153,7 +174,8 @@ error, main page connected, connecting, failing (banner, unavailable
 commands, messages), missing autostart, the preferences with push
 working, no push service, push off and push service stopped, the Sign
 Out confirmation, Delete Account (question, running, failed, done),
-dark style. No value collapses to "…".
+dark style; without an account: welcome, the main page by SMS and
+without a modem, adding an account, the preferences. No value collapses to "…".
 
 # Service mode
 
@@ -163,5 +185,6 @@ again activates the running instance and opens the window.
 
 When the keyring stays locked at login, a notification says "This Phone
 Cannot Be Found" / "The keyring could not be unlocked. Open Find My
-Device to try again." (`platform/keyring_notice.py`). A tap opens the
+Device to try again." (`platform/keyring_notice.py`); while SMS commands
+are on, its title is "Commands Arrive Only by SMS". A tap opens the
 window, which asks the keyring again.

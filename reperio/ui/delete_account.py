@@ -6,13 +6,14 @@ from reperio.setup.config import server_label
 from reperio.setup.connect import describe_deletion
 
 
-def confirm(parent, config, delete):
-    """Asks; calls delete() only on Delete."""
+def confirm(parent, config, delete, after):
+    """Asks; calls delete() only on Delete. `after` says how the phone can
+    be found then."""
     alert = Adw.AlertDialog(
         heading="Delete Account?",
         body=(f"The account “{config.username}” and its data on "
-              f"{server_label(config.server)} are deleted for good. This "
-              "phone can then no longer be found."))
+              f"{server_label(config.server)} are deleted for good. "
+              f"{after}"))
     alert.add_response("cancel", "Cancel")
     alert.add_response("delete", "Delete")
     alert.set_response_appearance("delete",

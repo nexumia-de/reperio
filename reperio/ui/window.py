@@ -1,12 +1,13 @@
 """The main window: one Adw.NavigationView with the setup pages (welcome,
 account form) or, once set up, the main page. Which one shows depends
 on the saved account (reperio.setup.config) and its keys in the keyring,
-which the client reads (reperio.client); opening a window asks a locked
-keyring again. The window action `win.preferences` opens the
+which the client reads (reperio.client), and without an account on
+whether somebody may send commands by SMS; opening a window asks a
+locked keyring again. The window action `win.preferences` opens the
 preferences, where Sign Out and Delete Account are."""
 from functools import partial
 
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from phosh_toolkit.widgets import loading_page
 
@@ -41,7 +42,26 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self._toasts)
         loading = Adw.NavigationPage(title=APP_NAME, child=loading_page())
         self._nav.replace([loading])
+        # What the first page is made for: (the account, whether SMS
+        # commands are on); None: still loading.
+        self._home = None
+        # Back from a page above the first one.
+        self._nav.connect("popped", lambda *_: GLib.idle_add(
+            self._client_changed))
+        self._listener = None
+        self.connect("realize", self._listen)
+        self.connect("unrealize", self._unlisten)
+        self._listen()
         self._client.start_saved(self._state_read)
+
+    def _listen(self, *_):
+        if self._listener is None:
+            self._listener = self._client.connect(self._client_changed)
+
+    def _unlisten(self, *_):
+        if self._listener is not None:
+            self._client.disconnect(self._listener)
+            self._listener = None
 
     def _menu_button(self):
         menu = Gio.Menu()
@@ -53,19 +73,39 @@ class Window(Adw.ApplicationWindow):
 
     # State
 
-    def _state_read(self, config):
-        if config is not None:
-            self._show_ready(config)
-        else:
-            self._show_welcome()
+    def _state_read(self, _config):
+        self._show_home()
+
+    def _client_changed(self):
+        """SMS commands turned on or off without an account: shows the
+        other first page, but never takes a form away."""
+        if (self._home is not None and self._client.config is None
+                and self._nav.get_navigation_stack().get_n_items() == 1):
+            self._show_home()
+        return False
 
     # Pages
 
-    def _show_welcome(self):
-        welcome = WelcomePage(self._menu_button())
+    def _show_home(self):
+        """The first page for what is set up now."""
+        config = self._client.config
+        home = (config, self._client.sms_config().usable)
+        if config is None and home == self._home \
+                and self._nav.get_navigation_stack().get_n_items() == 1:
+            return
+        self._home = home
+        if config is not None or home[1]:
+            self._show_ready(config)
+        else:
+            welcome = self._welcome()
+            welcome.connect("sms", lambda *_: self.show_preferences())
+            self._nav.replace([welcome])
+
+    def _welcome(self, adding=False):
+        welcome = WelcomePage(self._menu_button(), adding)
         welcome.connect("hosted", lambda *_: self._push_account(True))
         welcome.connect("own-server", lambda *_: self._push_account(False))
-        self._nav.replace([welcome])
+        return welcome
 
     def _push_account(self, hosted):
         # The client's own KeyStore: keys the keyring refuses are only in
@@ -87,13 +127,15 @@ class Window(Adw.ApplicationWindow):
             # Opened without an account: it lacks the account groups.
             self._preferences.force_close()
             self._preferences = None
-        self._show_ready(config)
+        self._show_home()
 
     def _show_ready(self, config):
         ready = ReadyPage(config, self._menu_button(), self._client)
         ready.connect("toast", lambda _page, text: self._toasts.add_toast(
             Adw.Toast(title=text)))
-        ready.connect("no-account", lambda *_: self._show_welcome())
+        ready.connect("no-account", lambda *_: self._show_home())
+        ready.connect("add-account", lambda *_: self._nav.push(
+            self._welcome(adding=True)))
         self._nav.replace([ready])
 
     def show_preferences(self):
@@ -112,11 +154,16 @@ class Window(Adw.ApplicationWindow):
         if self._preferences is dialog:
             self._preferences = None
 
+    def _found_after(self):
+        """What the questions say about being found without the account."""
+        if self._client.sms_reachable is not False:
+            return "This phone can then be found only by SMS."
+        return "This phone can then no longer be found."
+
     def _confirm_sign_out(self, dialog):
         alert = Adw.AlertDialog(
             heading="Sign Out?",
-            body=("This phone can then no longer be found. The account "
-                  "stays on the server."))
+            body=f"{self._found_after()} The account stays on the server.")
         alert.add_response("cancel", "Cancel")
         alert.add_response("sign-out", "Sign Out")
         alert.set_response_appearance("sign-out",
@@ -137,11 +184,11 @@ class Window(Adw.ApplicationWindow):
         if self._preferences is not None:
             self._preferences.force_close()
             self._preferences = None
-        self._show_welcome()
+        self._show_home()
 
     def _confirm_delete(self, dialog):
         delete_account.confirm(dialog, self._client.config,
-                               self.delete_account)
+                               self.delete_account, self._found_after())
 
     def delete_account(self):
         # The question can outlive the preferences below it.

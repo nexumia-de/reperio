@@ -10,8 +10,8 @@
       Find My Device makes a Phosh phone findable when it is lost. It
       speaks the protocol of the FMD project, so an FMD Server and its web
       interface are all you need to locate and ring the phone. Without
-      internet, the phone also takes commands by SMS from the numbers you
-      allow.
+      internet, and without an account, the phone also takes commands by
+      SMS from the numbers you allow.
     </p>
   </description>
   <developer id="de.nexumia">

@@ -1,26 +1,36 @@
-"""The first page: what the app needs, and the two ways to get it: a free
-account on the FMD team's server (suggested) or the user's own server."""
+"""The first page: the ways to make this phone findable: a free account
+on the FMD team's server (suggested), the user's own server, or commands
+by SMS without an account. While SMS commands are on, the main page
+opens it without the last one, to add an account."""
 from gi.repository import Adw, GObject, Gtk
 
 from reperio.setup.config import HOSTED_SERVER, server_label
+
+
+WELCOME = ("Locate, ring and lock this phone from another device when it is "
+           "lost: on the web with an account on an FMD Server, or by SMS "
+           "without one.\n\n")
+ADDING = ("With an account on an FMD Server you see this phone on a map in "
+          "a web browser. Commands by SMS go on.\n\n")
+SERVER = ("The FMD team runs a free server. Locations and pictures are "
+          "encrypted on this phone before they are sent.")
 
 
 class WelcomePage(Adw.NavigationPage):
     __gsignals__ = {
         "hosted": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "own-server": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "sms": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
-    def __init__(self, menu_button):
-        super().__init__(title="Welcome", tag="welcome")
+    def __init__(self, menu_button, adding=False):
+        """`adding`: an account beside the commands by SMS."""
+        super().__init__(title="Add Account" if adding else "Welcome",
+                         tag="add-account" if adding else "welcome")
         status = Adw.StatusPage(
             icon_name="find-location-symbolic",
-            title="Find This Phone",
-            description=(
-                "Locate, ring and lock this phone from another device "
-                "when it is lost. It needs an account on an FMD Server.\n\n"
-                "The FMD team runs a free server. Locations and pictures "
-                "are encrypted on this phone before they are sent."),
+            title="Find It on the Web" if adding else "Find This Phone",
+            description=(ADDING if adding else WELCOME) + SERVER,
             vexpand=True)
 
         hosted = _button("Create Free Account", "suggested-action")
@@ -41,6 +51,10 @@ class WelcomePage(Adw.NavigationPage):
         clamp = Adw.Clamp(maximum_size=400, child=actions)
         for widget in (hosted, caption, own):
             actions.append(widget)
+        if not adding:
+            sms = _button("Use SMS Only", "flat")
+            sms.connect("clicked", lambda *_: self.emit("sms"))
+            actions.append(sms)
 
         # The status page says what this is; "Welcome" adds nothing.
         header = Adw.HeaderBar(show_title=False)

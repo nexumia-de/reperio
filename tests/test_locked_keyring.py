@@ -15,7 +15,8 @@ from private_bus import wait_for  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.device.commands import Registry  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
-from reperio.platform.keyring_notice import ID, KeyringNotice  # noqa: E402
+from reperio.platform.keyring_notice import (  # noqa: E402
+    BY_SMS, ID, KeyringNotice, NOT_AT_ALL)
 from reperio.setup import config as setup_config  # noqa: E402
 from reperio.setup import sms_config  # noqa: E402
 
@@ -205,6 +206,28 @@ def test_notice_only_without_a_window_and_once():
     notice.update(False, True)
     notice.update(False, True)
     assert app.calls == [("send", ID), ("withdraw", ID)]
+
+
+@pytest.mark.parametrize("by_sms, text", [(False, NOT_AT_ALL),
+                                          (True, BY_SMS)])
+def test_notice_says_whether_sms_still_works(monkeypatch, by_sms, text):
+    from reperio.platform import keyring_notice
+    shown = []
+
+    class Notification:
+        @staticmethod
+        def new(title):
+            shown.append(title)
+            return Notification()
+
+        def set_body(self, body):
+            shown.append(body)
+
+        def set_priority(self, _priority):
+            pass
+    monkeypatch.setattr(keyring_notice.Gio, "Notification", Notification)
+    KeyringNotice(App()).update(True, False, by_sms=by_sms)
+    assert tuple(shown) == text
 
 
 # The window

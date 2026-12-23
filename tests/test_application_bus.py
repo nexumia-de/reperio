@@ -1,6 +1,7 @@
 """What the application does when it registers on the session bus: it
 exports the UnifiedPush connector and applies the kept style, and what
---service does with a keyring that stays locked at first (in a child
+--service does with a keyring that stays locked at first and without an
+account (in a child
 process on a private bus, so that Gio's session bus is that one and the
 XDG folders are the test's)."""
 import os
@@ -93,6 +94,35 @@ print("ended")
 """
 
 
+# The autostart entry without an account; ends by itself unless commands
+# by SMS are on. The child has no modem.
+SMS_CHILD = r"""
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import GLib
+from reperio import application
+from reperio.setup import autostart, sms_config
+autostart.enabled = lambda home=None: True
+class Sms:
+    modem_present = None
+    def __init__(self, commands, config, changed):
+        self.changed = changed
+        print("sms", commands.get("ring") is not None)
+    def start(self):
+        # The modem is found before the keyring was read.
+        self.changed()
+real = application.Client
+application.Client = lambda **kwargs: real(sms_cls=Sms, **kwargs)
+sms_config.store().save(sms_config.SmsConfig(True, NUMBERS))
+GLib.timeout_add(1500, lambda: (print("alive"), sys.stdout.flush(),
+                                sys.exit(0)))
+application.Application().run(["reperio", "--service"])
+print("ended")
+"""
+
+
 def run_child(code, bus, folder):
     env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=bus,
                XDG_CONFIG_HOME=str(folder), XDG_DATA_HOME=str(folder),
@@ -125,3 +155,12 @@ def test_service_stays_and_says_so_when_the_keyring_is_locked(
     out = run_child(LOCKED_CHILD, bus_address, tmp_path).split("\n")
     assert out[:4] == ["notified keyring None", "alive", "window True",
                        "started alice"]
+
+
+@pytest.mark.parametrize("numbers, end", [(["+491711234567"], "alive"),
+                                          ([], "ended")])
+def test_service_without_account_stays_only_for_sms(
+        bus_address, tmp_path, numbers, end):  # noqa: F811
+    code = SMS_CHILD.replace("NUMBERS", repr(numbers))
+    out = run_child(code, bus_address, tmp_path).split("\n")
+    assert out[:2] == ["sms True", end]

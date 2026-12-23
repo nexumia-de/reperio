@@ -1,7 +1,8 @@
 """The Adw.Application: shows the window on activation and, with
 --service (the autostart entry), stays alive without a window
-(Gio.Application.hold). Once an account is set up the device client
-runs in this process; closing the window does not stop it. When the
+(Gio.Application.hold). Once an account is set up or commands by SMS are
+on, the device client runs in this process; closing the window does not
+stop it. When the
 keyring stays locked at login, the process stays and says so. The
 UnifiedPush connector is exported while the app registers on the
 session bus, before it owns its name, so a distributor that starts the
@@ -90,7 +91,7 @@ class Application(Adw.Application):
         self.client.ring_changed = notice.changed
         self._keyring_notice = KeyringNotice(self)
         self.client.connect(self._client_changed)
-        self.client.start_saved(self._saved_read)
+        self.client.start_saved()
 
     def do_activate(self):
         if self._quiet_start:  # the autostart entry: no window
@@ -103,18 +104,14 @@ class Application(Adw.Application):
                 window.add_css_class("devel")
         window.present()
 
-    def _saved_read(self, config):
-        # Started at login without an account: nothing to do.
-        if config is None and self._held:
-            self._held = False
-            self.release()
-
     def _client_changed(self):
         # Keep the process (and the device client) alive without a
-        # window while an account is set up, also when its keys are in a
-        # locked keyring; let it end after log out.
-        self._keyring_notice.update(self.client.locked,
-                                    self.props.active_window is not None)
+        # window while the client needs it: an account, also when its
+        # keys are in a locked keyring, or commands by SMS. Let it end
+        # after log out, or when it was started at login for nothing.
+        self._keyring_notice.update(
+            self.client.locked, self.props.active_window is not None,
+            by_sms=self.client.sms_reachable is not False)
         needed = self.client.needed
         if needed and not self._held:
             self.hold()
