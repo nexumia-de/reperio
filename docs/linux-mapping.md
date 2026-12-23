@@ -214,6 +214,17 @@ Flow (`reperio/device/wakeup/unifiedpush/`, as FMD Android's
 - A distributor that leaves the bus keeps its registration (the
   NetworkManager dispatcher restarts KUnifiedPush after network
   changes); when it is back, `Register` runs again.
+- A registration given up at Sign Out or by a change of the setting goes
+  to `ending` in `push.json` (`[distributor, token]`) before `Unregister`
+  is called, and leaves it once the call worked. Otherwise `ending.py`
+  tries again at every start of the app and when that distributor is
+  back on the bus, also without an account. After Sign Out the app does
+  not stay alive for this; a push for the old registration starts it, and
+  that start ends the registration. Version 1 need not reply, so there a
+  call without an error within 2 s counts as ended. A distributor whose
+  name is on the bus before its object answers with an error: the entry
+  stays until the next of these tries. The entry of a distributor that
+  never comes back stays in the file.
 - Tokens and endpoints are capabilities: only the endpoint's host is
   logged and shown.
 

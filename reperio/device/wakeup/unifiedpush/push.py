@@ -14,7 +14,8 @@ A distributor that leaves the bus (KUnifiedPush is restarted after
 network changes on the owner's phone) keeps its registration; when it
 is back, Register runs again with the same token. After the distributor
 says Unregistered, Reperio does not register again until the setting
-changes or the app starts again.
+changes or the app starts again. A registration given up while its
+distributor is away stays in the push file until ending.py could end it.
 
 Blocking work (D-Bus calls, the upload) runs one at a time in short
 threads; the connector methods come on the main loop and only change
@@ -28,7 +29,7 @@ from urllib.parse import urlsplit
 
 from gi.repository import Gio
 
-from reperio.device.wakeup.unifiedpush import distributor, summary
+from reperio.device.wakeup.unifiedpush import distributor, ending, summary
 from reperio.device.wakeup.unifiedpush.distributor import DistributorError
 from reperio.setup.push_config import AUTOMATIC, OFF
 
@@ -43,7 +44,7 @@ class Push:
         """`bus` a Gio.DBusConnection to the session bus, `service_name`
         the bus name the app owns, `upload(url)` sets the FMD push URL
         (blocks, raises on failure), `wake()` asks for a check now,
-        `store` a JsonStore of PushConfig."""
+        `store` a PushStore."""
         self._bus = bus
         self._service_name = service_name
         self._upload_url = upload
@@ -252,16 +253,16 @@ class Push:
         return chosen
 
     def _unregister_current(self):
-        name, token = self._config.distributor, self._config.token
         with self._lock:
+            name, token = self._config.distributor, self._config.token
+            if name and token:
+                # Before the call: it may fail, or the app may end.
+                self._write(self._store.retire)
             self._config.distributor = ""
             self._config.token = ""
             self._config.endpoint = ""
         if name and token:
-            try:
-                distributor.unregister(self._bus, name, token)
-            except DistributorError as error:
-                log.info("unregistering failed: %s", error)
+            ending.end(self._bus, self._store, name, token)
 
     def _upload_job(self):
         with self._work:
@@ -298,8 +299,11 @@ class Push:
         self._notify()
 
     def _save(self):
+        self._write(self._store.save)
+
+    def _write(self, write):
         try:
-            self._store.save(self._config)
+            write(self._config)
         except OSError as error:
             log.warning("the push setting could not be saved: %s",
                         type(error).__name__)

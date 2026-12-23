@@ -50,6 +50,14 @@ def connect(address):
         None, None)
 
 
+class NoBus:
+    """In place of a connection where a test has no bus: nothing ever
+    comes or goes."""
+
+    def signal_subscribe(self, *_args):
+        return 1
+
+
 def own(connection, name):
     reply = connection.call_sync(
         "org.freedesktop.DBus", "/org/freedesktop/DBus",

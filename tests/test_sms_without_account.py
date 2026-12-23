@@ -19,11 +19,12 @@ except (ImportError, ValueError) as error:
         raise
     pytest.skip(f"GTK stack not available: {error}", allow_module_level=True)
 
+from private_bus import NoBus  # noqa: E402
 from reperio.client import Client  # noqa: E402
 from reperio.fmd.keys import KeyStore  # noqa: E402
 from reperio.setup import autostart  # noqa: E402
 from reperio.setup import config as setup_config  # noqa: E402
-from reperio.setup import sms_config  # noqa: E402
+from reperio.setup import push_config, sms_config  # noqa: E402
 from reperio.setup.sms_config import SmsConfig  # noqa: E402
 from test_locked_keyring import CONFIG, LockedKeyring  # noqa: E402
 from test_main_page import Command, Service as Commands  # noqa: E402
@@ -54,7 +55,8 @@ class Rig:
             self.store, keys,
             registry=Commands({"ring": Command()}).commands,
             state_path=folder / "device.json", service_cls=FakeService,
-            home=folder, bus=object(), push_cls=FakePush,
+            home=folder, bus=NoBus(), push_cls=FakePush,
+            push_store=push_config.store(folder / "push.json"),
             sms_store=sms_store, sms_cls=FakeSms, sleep_cls=FakeSleep)
 
     @property
