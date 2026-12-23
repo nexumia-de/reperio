@@ -23,7 +23,7 @@ import threading
 import time
 
 from reperio.device import parser
-from reperio.device.commands import FollowUp
+from reperio.device.commands import FollowUp, TextAnswer
 from reperio.device.follow_ups import FollowUps
 from reperio.device.wakeup import CheckFailed
 from reperio.fmd import api as fmd_api
@@ -161,6 +161,10 @@ class Loop:
             log.warning("dropping command %s: '%s' is unavailable: %s",
                         item_id, command.name, reason)
             return [], 0
+        if getattr(handler, "text_only", False):
+            log.info("dropping command %s: '%s' answers only text, which "
+                     "FMD Server cannot carry", item_id, command.name)
+            return [], 0
         log.info("running command %s: '%s'", item_id, command.name)
         try:
             answers = list(handler.run(command.args) or ())
@@ -172,6 +176,9 @@ class Loop:
         for answer in answers:
             if isinstance(answer, FollowUp):
                 self._follow_ups.start(command.name, answer)
+            elif isinstance(answer, TextAnswer):
+                log.info("'%s' answered text, which FMD Server cannot "
+                         "carry", command.name)
             else:
                 now.append(answer)
         return now, 1

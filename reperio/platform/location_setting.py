@@ -11,11 +11,17 @@ KEY = "/org/gnome/system/location/enabled"
 
 
 class LocationSetting:
-    def __init__(self, bus):
-        self._dconf = Dconf(bus)
+    def __init__(self, bus, dconf=None):
+        self._dconf = dconf or Dconf(bus)
 
     def available(self):
         return self._dconf.can_write()
+
+    def get(self):
+        """Off when the user never set it, the default of GNOME's schema;
+        a distribution's own default is not visible in the Flatpak.
+        OSError or ValueError when it cannot be read."""
+        return bool(self._dconf.read(KEY))
 
     def set(self, on):
         self._dconf.write(KEY, GLib.Variant("b", bool(on)))

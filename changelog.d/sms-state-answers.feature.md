@@ -1,0 +1,1 @@
+By SMS, the phone now also answers whether location services, Bluetooth and sound are on (“fmd gps”, “fmd bluetooth”, “fmd ringermode”), and which Wi-Fi networks and Bluetooth devices are nearby (“fmd stats”, “fmd bluetoothscan”).

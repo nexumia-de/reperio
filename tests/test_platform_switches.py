@@ -1,5 +1,6 @@
 """platform: torch, sound profile, Bluetooth and location switches on a
 fake bus."""
+import pytest
 from gi.repository import GLib
 
 from reperio.platform.dbus import DBusUnavailable
@@ -71,6 +72,11 @@ def test_sound_profile_sets_feedbackd_profile():
     assert profile.available()
     profile.set("quiet")
     assert bus.set == [("Profile", "quiet")]
+    bus.props = {"Profile": "silent"}
+    assert profile.get() == "silent"
+    bus.props = {"Profile": "loud"}
+    with pytest.raises(ValueError):
+        profile.get()
 
 
 def test_bluetooth_on_clears_airplane_mode():
@@ -82,6 +88,9 @@ def test_bluetooth_on_clears_airplane_mode():
     bluetooth.set(False)
     assert bus.set == [("BluetoothAirplaneMode", False),
                        ("BluetoothAirplaneMode", True)]
+    for airplane_mode in (True, False):
+        bus.props["BluetoothAirplaneMode"] = airplane_mode
+        assert bluetooth.get() is not airplane_mode
 
 
 def test_bluetooth_unavailable():
@@ -105,3 +114,20 @@ def test_location_setting_writes_dconf_change_set():
                                           data, False)
     assert changes.unpack() == {KEY: False}
     assert not LocationSetting(Bus()).available()
+
+
+def test_location_setting_reads_the_users_choice(tmp_path):
+    class Dconf:
+        def read(self, key):
+            assert key == KEY
+            if isinstance(self.value, Exception):
+                raise self.value
+            return self.value
+
+    dconf = Dconf()
+    setting = LocationSetting(Bus(), dconf)
+    for dconf.value, on in ((True, True), (False, False), (None, False)):
+        assert setting.get() is on
+    dconf.value = FileNotFoundError()
+    with pytest.raises(OSError):
+        setting.get()

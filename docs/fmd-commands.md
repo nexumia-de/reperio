@@ -115,7 +115,9 @@ keyword in front before parsing[^downloader]. Answers are not text but
 data items: `locate` produces `location` items (in Reperio several for
 one command, [quick fix first](linux-mapping.md#quick-fix-first)), `camera` produces
 `picture` items. Other commands give no answer over the server yet
-(the planned `text` type, [protocol](fmd-server-protocol.md#key-schedule)).
+(the planned `text` type, [protocol](fmd-server-protocol.md#key-schedule)):
+Reperio drops a state it was asked for and does not run `stats` and
+`bluetoothscan`, which do nothing but answer.
 
 # Over SMS
 
@@ -144,14 +146,19 @@ Decided for Reperio, where it differs:
 | The 10 minutes are kept in memory, and their end is not announced | A restart costs one more password; no SMS spent on it |
 | `locate` sends at most the first position and one better one | Each answer costs an SMS ([search](linux-mapping.md#quick-fix-first)) |
 | Answers use only the SMS alphabet and at most 160 characters, except `help`, and never begin with `fmd` | One SMS each; no answer can come back as a command |
+| `gps`, `bluetooth` and `ringermode` without an argument answer the state in the words used after setting it | One wording to learn |
+| `stats` answers up to two addresses, one per connection (Wi-Fi, cable, VPN, mobile data; IPv6 only without IPv4), and network names without the BSSID, the one in use first, then the strongest | A name tells a person where the phone is; three times as many fit |
+| `bluetoothscan` answers names, connected devices first, then the nearest, and only counts devices without a name; upstream lists addresses too | The address of a nameless device says nothing and mostly changes all the time |
+| As many names as fit into one SMS, then "and 5 more"; a name is cut at 32 characters, and what the SMS alphabet lacks becomes the plain letter or `?` (`sms/alphabet.py`) | Names come from strangers and may hold anything |
 | An SMS runs once and only within a day of being sent | Without a messaging app it stays on the modem and is listed at each start |
 
 Limits: a sender number can be forged. A forger can ring or lock the
 phone or switch things, but the answer goes to the real number. The
 password stays readable in the messaging apps of both phones. Wrong
 passwords are not counted; each guess costs an SMS and shows in the
-phone's messaging app. `gps`, `bluetooth` and `ringermode` without an
-argument, `stats` and `bluetoothscan` do not answer a state yet (#80).
+phone's messaging app. As upstream, `bluetoothscan` does not turn
+Bluetooth on and says so when it is off. A scan takes about ten seconds,
+and the next SMS command waits for it.
 
 # Transports
 

@@ -5,6 +5,7 @@ import pytest
 
 from loop_fakes import (FIXED, K_MASTER, NAME, T0, Rig, seal_command,
                         seal_command_bytes)
+from reperio.device.commands import State
 from reperio.fmd import errors, items, wire
 
 SECRET_ARG = "hunter2-secret-argument"
@@ -247,3 +248,24 @@ def test_state_that_cannot_be_written_means_no_run():
     with pytest.raises(OSError):
         rig.loop.run_once()
     assert rig.locate.runs == []
+
+
+def test_text_answers_are_dropped_without_an_error(caplog):
+    caplog.set_level(logging.INFO)
+    rig = Rig(answers=(State("off"), FIXED))
+    rig.send("locate")
+    assert rig.loop.run_once() == 1
+    assert rig.locations() == [FIXED]
+    assert "FMD Server cannot carry" in caplog.text
+    assert not [r for r in caplog.records if r.levelno > logging.INFO]
+
+
+def test_a_command_that_answers_only_text_does_not_run(caplog):
+    caplog.set_level(logging.INFO)
+    rig = Rig()
+    rig.locate.text_only = True
+    entry = rig.send("locate")
+    assert rig.loop.run_once() == 0
+    assert rig.locate.runs == []
+    assert rig.api.deleted() == [entry[wire.ID]]
+    assert not [r for r in caplog.records if r.levelno > logging.INFO]

@@ -12,9 +12,10 @@ A command is any object with:
 
     run(args) -> iterable of answers, or None
         Do it. `args` is the tuple device/parser.py made of the command
-        line. Answers are reperio.fmd.items.Location or Picture; the
-        loop encrypts and uploads them, the SMS transport
-        (reperio/device/sms/) writes them as text. Blocks; called from
+        line. Answers are reperio.fmd.items.Location or Picture, which
+        the loop encrypts and uploads, or a TextAnswer, which only the
+        SMS transport (reperio/device/sms/) can send; it writes all of
+        them as text. Blocks; called from
         the worker thread of either, so also at the same time, only after available() said yes. An exception
         means "failed": the loop logs its type and goes on. Flash and
         Locate also take run(args, done): setting the threading.Event
@@ -24,11 +25,29 @@ A command is any object with:
         a FollowUp among the answers: the caller runs it in a thread of
         its own (reperio/device/follow_ups.py) and goes on.
 
+    text_only = True (optional)
+        Every answer is a TextAnswer, so the loop does not run it.
+
 No GTK.
 """
+from dataclasses import dataclass
+
 from reperio.device import parser
 
 AVAILABLE = (True, "")
+
+
+class TextAnswer:
+    """An answer for a person to read. It holds what was found; the
+    channel words it (reperio/device/sms/replies.py). FMD Server carries
+    no text, so the loop drops it."""
+
+
+@dataclass(frozen=True)
+class State(TextAnswer):
+    """How the thing a command switches is set now, in the command's own
+    word for it: `on`, `silent`."""
+    value: str
 
 
 class FollowUp:

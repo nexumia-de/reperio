@@ -22,6 +22,10 @@ sources:
     resource: https://unifiedpush.org/developers/sandbox_linux/
   - id: fmd-up
     resource: https://gitlab.com/fmd-foss/fmd-android/-/blob/39b8e0034484075c11c12914b22c4815152b269e/app/src/main/java/de/nulide/findmydevice/services/UnifiedPushService.kt
+  - id: nm
+    resource: https://github.com/NetworkManager/NetworkManager/tree/1.50.0
+  - id: bluez
+    resource: https://github.com/bluez/bluez/tree/5.79
   - id: libsecret
     resource: https://gitlab.gnome.org/GNOME/libsecret/-/blob/0.21.7/libsecret/secret-backend.c
   - id: gkr-portal
@@ -56,12 +60,14 @@ done by an agent session with access to the phone, as for the
 | `ring` | feedbackd `TriggerFeedback` with event `alarm-clock-elapsed` (PipeWire role Alarm) and the hint `important` | `--talk-name=org.sigxcpu.Feedback` | built. feedbackd 0.8.11 honours `important` only for app ids in the setting `org.sigxcpu.feedbackd allow-important`; otherwise the global profile (`quiet` on the phone) wins and it only vibrates (`fbd-feedback-manager.c` `fbd_feedback_manager_get_effective_level` at v0.8.11). **Allow Ringing** on the main page adds the running app id to that list (`reperio/platform/important_apps.py`): it reads the list from the user's dconf database (`~/.config/dconf/user`, a GVDB file, `reperio/platform/gvdb.py`, `--filesystem=xdg-config/dconf:ro`; dconf has no D-Bus read method and the schema is not in the Flatpak), keeps every entry, starts from feedbackd 0.8.11's default (`mobi.phosh.Shell`, `mobi.phosh.Stevia`, `org.sigxcpu.FbdAlertSlider`, `org.gnome.clocks`, `sm.puri.OSK0`) when the key was never set, and writes through the dconf writer (`reperio/platform/dconf.py`). Checked with dconf-service 0.40 on a desktop (write through the writer, read back with the GVDB reader); not yet on the phone. When the dconf folder is not visible to the app, the list counts as unreadable and is not written. For the main page's **Stop**, Ring has `stop()`, which ends the feedback event; Flash and Locate take a `threading.Event` in `run(args, done)` that ends only that run, so a command from the server at the same time goes on. While it rings, `reperio/platform/volume.py` unmutes the default output and sets it and the alarm role sink (`input.loopback.sink.role.alarm`) to 100 % with `pactl` (`--socket=pulseaudio`), and restores both afterwards unless the user changed them, like the phone's alarm helper. Checked on the phone: 47 % → 100 % → 47 %. While it rings, `reperio/platform/ring_notice.py` shows an urgent notification (`Gio.Application.send_notification`, in the Flatpak through the notification portal, no extra permission) whose **Stop Ringing** button and default action end the ring early (`EndFeedback`), as FMD Android's ring screen does; it is withdrawn when the ring ends |
 | `lock` | `org.gnome.ScreenSaver.Lock` on the session bus | `--talk-name=org.gnome.ScreenSaver` | built; Phosh owns `org.gnome.ScreenSaver` (checked 2026-12-16) |
 | `lock <msg>` | no known way to put a text on Phosh's lock screen | - | not available; a notification could carry the text |
-| `ringermode` | feedbackd's `Profile` property: `normal` → `full`, `vibrate` → `quiet`, `silent` → `silent` (`reperio/platform/sound_profile.py`); without an argument nothing (FMD only answers the mode as text) | `--talk-name=org.sigxcpu.Feedback` | built; checked on the phone 2026-12-16 (quiet → silent → quiet from the Flatpak) |
-| `gps on\|off` | the key `org.gnome.system.location enabled`, which Phosh's GeoClue agent honours; written straight to the user's dconf with `ca.desrt.dconf.Writer.Change` (a serialised `a{smv}`), because GSettings inside the Flatpak writes the app's own keyfile (`reperio/platform/location_setting.py`) | `--talk-name=ca.desrt.dconf` (this lets the app write any of the user's settings; `reperio/platform/dconf.py`) | built; checked on the phone 2026-12-16 (off and on again, read back with `gsettings`) |
-| `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`) | `--talk-name=org.gnome.SettingsDaemon.Rfkill` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
+| `ringermode` | feedbackd's `Profile` property: `normal` → `full`, `vibrate` → `quiet`, `silent` → `silent` (`reperio/platform/sound_profile.py`); without an argument the same property is read | `--talk-name=org.sigxcpu.Feedback` | built; checked on the phone 2026-12-16 (quiet → silent → quiet from the Flatpak) |
+| `gps on\|off` | the key `org.gnome.system.location enabled`, which Phosh's GeoClue agent honours; written straight to the user's dconf with `ca.desrt.dconf.Writer.Change` (a serialised `a{smv}`), because GSettings inside the Flatpak writes the app's own keyfile (`reperio/platform/location_setting.py`); without an argument the key is read from the user's dconf file; never set counts as off, the schema's default (a distribution's own default is not visible in the Flatpak, **not checked** on postmarketOS) | `--talk-name=ca.desrt.dconf` (this lets the app write any of the user's settings; `reperio/platform/dconf.py`), reading: `--filesystem=xdg-config/dconf:ro` | built; checked on the phone 2026-12-16 (off and on again, read back with `gsettings`) |
+| `bluetooth on\|off` | gnome-settings-daemon's `org.gnome.SettingsDaemon.Rfkill` property `BluetoothAirplaneMode` (on = airplane mode off), the switch of Phosh's quick setting; available when `BluetoothHasAirplaneMode` (`reperio/platform/rfkill.py`); without an argument the property is read | `--talk-name=org.gnome.SettingsDaemon.Rfkill` | built; the property was written from the Flatpak 2026-12-16 (unchanged value, so no device lost its connection) |
 | `nodisturb` | Phosh has no Do Not Disturb mode apart from the feedbackd profile, which `ringermode silent` sets; `ring` overrides it anyway | - | not offered |
 | `flash` | the torch LED (first `/sys/class/leds/*:flash` or `*:torch`, `white:flash` on the phone, max 255) through logind `Session.SetBrightness("leds", <led>, <value>)` like Phosh's torch tile; the session is the user's `Display` (`/org/freedesktop/login1/user/self`), because the Flatpak's process is in no login session. Ten blinks of 0.5 s on and 0.5 s off at full brightness, then the old brightness (`FlashCommand.kt` at fmd-android 39b8e003) | `--system-talk-name=org.freedesktop.login1` | built; checked on the phone 2026-12-16 (ten blinks from the Flatpak, brightness 0 again afterwards) |
-| `stats`, `bluetoothscan`, `help` | NetworkManager (addresses, Wi-Fi scan), BlueZ discovery, the command list; they answer only text, which FMD Server cannot carry yet ([commands](fmd-commands.md#over-fmd-server)) | system bus: NetworkManager, BlueZ | later, over SMS (#80); `help` is built for SMS |
+| `stats` | addresses and Wi-Fi scan from NetworkManager ([below](#networks-and-devices-nearby)); answers only by SMS | `--system-talk-name=org.freedesktop.NetworkManager` | built; not yet checked on the phone (#78) |
+| `bluetoothscan` | BlueZ discovery ([below](#networks-and-devices-nearby)); answers only by SMS | `--system-talk-name=org.bluez` | built; not yet checked on the phone (#78) |
+| `help` | the commands that work now; answers only by SMS | none | built |
 | `camera` | camera portal or libcamera through PipeWire | camera portal asks the user | hard without a person tapping "allow"; later |
 | `delete` | see below | - | not planned |
 
@@ -99,6 +105,39 @@ answers several times (`device/commands/locate_search.py`):
 **Test** on the main page keeps to one answer within 90 s. The times
 are not yet checked on the phone; the 5 minutes are the issue's
 suggestion.
+
+## Networks and devices nearby
+
+Built for `stats` and `bluetoothscan` (#80), run only when an SMS asks.
+Tested against fake services on a private bus (`tests/fake_radios.py`),
+which say nothing about polkit, the sandbox or real radios.
+
+NetworkManager (`reperio/platform/network_manager.py`; interfaces and
+D-Bus policy of 1.50.0)[^nm]:
+
+- Addresses: `AddressData` of the `Ip4Config` (else `Ip6Config`, without
+  link-local ones) of each activated connection of type Wi-Fi, cable,
+  VPN, WireGuard, tun or mobile. Loopback and bridges are left out.
+- Networks: `RequestScan` on each Wi-Fi device, then up to 10 s until
+  `LastScan` changes, then `AccessPoints`. When the scan is refused,
+  the list NetworkManager already has is answered. It refuses a scan
+  while the device is unavailable, and polkit decides by the action
+  `org.freedesktop.NetworkManager.wifi.scan`: yes for a local session,
+  administrator password for a process in none. Which one the
+  autostarted Flatpak is, is **not checked**; reading needs no polkit.
+
+BlueZ (`reperio/platform/bluez.py`; documentation, D-Bus policy and
+`src/adapter.c` of 5.79)[^bluez]:
+
+- `StartDiscovery` on each powered adapter, 12 s, then
+  `GetManagedObjects`, then `StopDiscovery`. No discovery filter: with
+  one, BlueZ would also report devices that are not discoverable, which
+  rarely have a name.
+- Nearby is what has an `RSSI` or is connected. BlueZ drops the `RSSI`
+  when the discovery ends, so the list is read before. Paired devices
+  that are away have none.
+- One discovery per client: `InProgress` means that ours still runs, and
+  it is used. BlueZ ends it when the app leaves the bus.
 
 ## Delete
 
@@ -459,5 +498,7 @@ desktop too.
 [^phone]: Read-only checks on the owner's Fairphone 6: `busctl introspect`, the ModemManager D-Bus policy and polkit files, `/usr/lib/pam.d/`, `/etc/phrog/greetd-config.toml`, `journalctl -b`.
 [^dbus-spec]: UnifiedPush D-Bus specification DBUS_0.3.0 (Connector2, Distributor2, "Appendix: Implementation practices").
 [^wake-windows]: Measured on the owner's phone for ATL: `suspend_stats`, the inhibitor and `timerfd_create`.
+[^nm]: `introspection/*.xml`, `src/core/org.freedesktop.NetworkManager.conf`, `data/org.freedesktop.NetworkManager.policy.in.in` and `src/core/devices/wifi/nm-device-wifi.c` in NetworkManager 1.50.0.
+[^bluez]: `doc/org.bluez.Adapter.rst`, `doc/org.bluez.Device.rst`, `src/bluetooth.conf` and `src/adapter.c` (`start_discovery`, `discovery_cleanup`) in BlueZ 5.79.
 [^sandbox]: UnifiedPush, "Sandbox Linux apps": a Flatpak app owns its own id without `--own-name`.
 [^fmd-up]: `UnifiedPushService.kt` in FMD Android: `onNewEndpoint` uploads the endpoint, `onUnregistered` uploads `""`, `onMessage` downloads the commands.

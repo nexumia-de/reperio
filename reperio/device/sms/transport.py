@@ -16,7 +16,7 @@ import threading
 import time
 
 from reperio.device import parser
-from reperio.device.commands import FollowUp
+from reperio.device.commands import FollowUp, TextAnswer
 from reperio.device.commands.locate import PROVIDER_LAST
 from reperio.device.follow_ups import FollowUps
 from reperio.device.sms import replies
@@ -159,7 +159,7 @@ class SmsTransport:
         follow_ups = [r for r in results if isinstance(r, FollowUp)]
         for result in results:
             if result not in follow_ups:
-                answer(_text(result))
+                answer(_text(name, result))
         return follow_ups
 
     def _follow(self, name, follow_up, modem, recipient):
@@ -169,7 +169,7 @@ class SmsTransport:
             recipient, FollowUps(self._sending, self._send_all))
         if self._stopped.is_set():
             return
-        runner.start(name, _BySms(follow_up, modem, recipient))
+        runner.start(name, _BySms(name, follow_up, modem, recipient))
 
     def _send_all(self, messages):
         for modem, recipient, text in messages:
@@ -180,14 +180,16 @@ class _BySms(FollowUp):
     """`inner` with its answers as SMS: few of them, and one that says
     so when it found nothing."""
 
-    def __init__(self, inner, modem, recipient):
+    def __init__(self, name, inner, modem, recipient):
+        self._name = name
         self._inner = inner
         self._to = (modem, recipient)
 
     def run(self, post):
         try:
-            self._inner.run(lambda answer: post((*self._to, _text(answer))),
-                            few=True)
+            self._inner.run(
+                lambda answer: post((*self._to, _text(self._name, answer))),
+                few=True)
         except Exception:
             post((*self._to, replies.NO_POSITION))
             raise
@@ -196,7 +198,9 @@ class _BySms(FollowUp):
         self._inner.stop()
 
 
-def _text(answer):
+def _text(name, answer):
+    if isinstance(answer, TextAnswer):
+        return replies.text(name, answer)
     if not isinstance(answer, Location):
         raise TypeError("an SMS cannot carry this answer")
     return replies.location(answer, answer.provider == PROVIDER_LAST)
