@@ -15,9 +15,11 @@ from reperio.device.commands import State  # noqa: E402
 from reperio.device.commands.bluetoothscan import BluetoothScan  # noqa: E402
 from reperio.device.commands.switch import Switch  # noqa: E402
 from reperio.platform.bluez import SCAN_SECONDS, Bluez  # noqa: E402
-from reperio.platform.dbus import Bus, DBusUnavailable  # noqa: E402
+from reperio.platform.dbus import (  # noqa: E402
+    TIMEOUT_MS, Bus, DBusUnavailable)
 from reperio.platform.network_manager import NetworkManager  # noqa: E402
-from reperio.platform.rfkill import Bluetooth  # noqa: E402
+from reperio.platform.rfkill import (  # noqa: E402
+    POWER_ON_SECONDS, Bluetooth)
 
 
 @pytest.fixture
@@ -194,8 +196,24 @@ def test_a_start_without_an_answer_is_stopped_all_the_same(system, bluez):
 
 # The Bluetooth switch and the adapter
 
-def switch(system, wait=lambda seconds: None):
-    return Bluetooth(system, Bluez(system), wait)
+class Clock:
+    """Time that passes only by waiting."""
+
+    def __init__(self):
+        self.now = 0
+        self.waits = []
+
+    def __call__(self):
+        return self.now
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+def switch(system, clock=None):
+    clock = clock or Clock()
+    return Bluetooth(system, Bluez(system), clock.wait, clock)
 
 
 def answers(system):
@@ -240,9 +258,9 @@ def test_bluetooth_on_powers_the_adapter(
     rfkill = FakeRfkill(bus_address, blocked=True)
     bluez.powered = False
     bluez.power_errors = ["BlueZ is still at it"]
-    waits = []
-    in_worker(lambda: switch(system, waits.append).set(True))
-    assert bluez.powered and not rfkill.blocked and len(waits) == 2
+    clock = Clock()
+    in_worker(lambda: switch(system, clock).set(True))
+    assert bluez.powered and not rfkill.blocked and len(clock.waits) == 2
 
 
 def test_bluetooth_on_leaves_a_powered_adapter_alone(
@@ -252,10 +270,12 @@ def test_bluetooth_on_leaves_a_powered_adapter_alone(
 
     rfkill = FakeRfkill(bus_address, blocked=True, changed=changed)
     bluez.powered = False
-    in_worker(lambda: switch(system, None).set(True))
+    clock = Clock()
+    in_worker(lambda: switch(system, clock).set(True))
     assert not rfkill.blocked and "Powered" not in bluez.calls
-    in_worker(lambda: switch(system, None).set(False))
+    in_worker(lambda: switch(system, clock).set(False))
     assert rfkill.blocked and "Powered" not in bluez.calls
+    assert not clock.waits
 
 
 @pytest.mark.parametrize("powered", [False, None])
@@ -266,3 +286,25 @@ def test_bluetooth_that_stays_off_is_a_failure(
     bluez.power_errors = ["no"] * 100
     with pytest.raises(DBusUnavailable):
         in_worker(lambda: switch(system).set(True))
+
+
+def test_an_adapter_that_does_not_answer_is_not_waited_for_much_longer(
+        bus_address, system):  # noqa: F811
+    """Each try then takes the time limit of a D-Bus call."""
+    FakeRfkill(bus_address)
+    clock = Clock()
+
+    class Hangs:
+        def available(self):
+            return True
+
+        def powered(self):
+            return False
+
+        def power_on(self):
+            clock.now += TIMEOUT_MS / 1000
+
+    with pytest.raises(DBusUnavailable):
+        in_worker(lambda: Bluetooth(system, Hangs(), clock.wait,
+                                    clock).set(True))
+    assert POWER_ON_SECONDS <= clock.now < 2 * POWER_ON_SECONDS
