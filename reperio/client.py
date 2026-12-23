@@ -11,6 +11,7 @@ asked. When the keyring cannot be asked for the account's keys, `locked` says so
 start_saved() is called again. Listeners are called on the GLib main
 loop whenever the state changes."""
 import logging
+from concurrent import futures
 
 from gi.repository import GLib
 
@@ -29,7 +30,7 @@ from reperio.fmd.account import Account
 from reperio.fmd.api import Api
 from reperio.fmd.keys import KeyStore
 from reperio.platform.sleep import SleepWatch
-from reperio.setup import autostart
+from reperio.setup import autostart, connect
 from reperio.setup import config as setup_config
 from reperio.setup import push_config
 from reperio.setup.config import AccountConfig
@@ -64,6 +65,7 @@ class Client:
         self.locked = False
         self._reading = None    # the read in flight, start_saved()
         self._waiting = []
+        self._sign_outs = ()    # futures of those still running
         self._sms = SmsRunner(lambda: self.commands, self._changed,
                               sms_store, sms_cls)
         self._sleep_cls = sleep_cls
@@ -273,6 +275,16 @@ class Client:
         for done in waiting:
             done(self.config)
 
+    def sign_in(self, *args):
+        """connect.connect() with the client's own keys: those the
+        keyring refuses are only in that object's memory. Blocks (worker
+        thread), first until a Sign Out still running is over: it would
+        remove the new keys and use them for the old account (issue
+        #101). That can take as long as the keyring's password prompt
+        stays open."""
+        futures.wait(self._sign_outs)
+        return connect.connect(*args, keys=self.keys)
+
     def log_out(self, done=None):
         """Stop, forget the account here and revoke its session on the
         server (worker thread). Commands by SMS go on; without them the
@@ -314,7 +326,9 @@ class Client:
                         self.keys).logout()
             else:
                 self.keys.clear()
-        tasks.run(work, lambda *_: (done and done(), self._emit()))
+        running = tasks.run(work, lambda *_: (done and done(), self._emit()))
+        self._sign_outs = (*(f for f in self._sign_outs if not f.done()),
+                           running)
 
     def delete_account(self, done):
         """Delete the account on the server and then, like log_out(),

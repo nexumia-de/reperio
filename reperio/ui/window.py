@@ -5,8 +5,6 @@ which the client reads (reperio.client), and without an account on
 whether somebody may send commands by SMS; opening a window asks a
 locked keyring again. The window action `win.preferences` opens the
 preferences, where Sign Out and Delete Account are."""
-from functools import partial
-
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from phosh_toolkit.widgets import loading_page
@@ -15,7 +13,6 @@ from reperio import APP_NAME
 from reperio.client import Client
 from reperio.setup import appearance as setup_appearance
 from reperio.setup import config as setup_config
-from reperio.setup import connect
 from reperio.ui import delete_account
 from reperio.ui.account_page import AccountPage
 from reperio.ui.preferences import PreferencesDialog
@@ -108,10 +105,7 @@ class Window(Adw.ApplicationWindow):
         return welcome
 
     def _push_account(self, hosted):
-        # The client's own KeyStore: keys the keyring refuses are only in
-        # that object's memory.
-        page = AccountPage(hosted, partial(connect.connect,
-                                           keys=self._client.keys))
+        page = AccountPage(hosted, self._client.sign_in)
         page.connect("done", self._account_done)
         self._nav.push(page)
 

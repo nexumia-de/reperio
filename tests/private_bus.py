@@ -124,6 +124,7 @@ class FakeDistributor:
         self.refuse = refuse
         self.calls = []
         self.services = {}     # token -> service
+        self._held = None      # Unregister calls not answered yet
         node = Gio.DBusNodeInfo.new_for_xml(DISTRIBUTOR_XML)
         self._ids = []
         for info in node.interfaces:
@@ -145,7 +146,9 @@ class FakeDistributor:
         else:
             service, token = None, args[0]
         self.calls.append((version, method, service, token))
-        if method == "Register":
+        if method == "Unregister" and self._held is not None:
+            self._held.append((version, token, invocation))
+        elif method == "Register":
             ok = not self.refuse
             if version == 2:
                 reply = {"success": GLib.Variant(
@@ -163,11 +166,23 @@ class FakeDistributor:
                 self.send(service, "NewEndpoint", version, token=token,
                           endpoint=self.endpoint)
         else:
-            if version == 2:
-                invocation.return_value(GLib.Variant("(a{sv})", ({},)))
-            service = self.services.pop(token, None)
-            if service:
-                self.send(service, "Unregistered", version, token=token)
+            self._unregister(version, token, invocation)
+
+    def _unregister(self, version, token, invocation):
+        if version == 2:
+            invocation.return_value(GLib.Variant("(a{sv})", ({},)))
+        service = self.services.pop(token, None)
+        if service:
+            self.send(service, "Unregistered", version, token=token)
+
+    def hold(self):
+        """Answer no Unregister until let_go()."""
+        self._held = []
+
+    def let_go(self):
+        held, self._held = self._held or [], None
+        for call in held:
+            self._unregister(*call)
 
     def send(self, service, method, version=2, **fields):
         """Call the connector of `service` (no reply awaited)."""
