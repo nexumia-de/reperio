@@ -4,6 +4,8 @@ thread. Also says in words what went wrong there and when an account is
 deleted. No GTK."""
 import logging
 
+from phosh_toolkit.keyring import KeyringUnavailable
+
 from reperio.fmd import errors
 from reperio.fmd.account import Account, AccountError
 from reperio.fmd.api import Api
@@ -69,6 +71,9 @@ def describe(error, create, hosted=False):
 def describe_deletion(error):
     """The message when the account could not be deleted. Nobody entered
     a passphrase or an address for it: the saved ones were used."""
+    if isinstance(error, KeyringUnavailable):
+        return ("The keyring is locked. Unlock it on the main page and "
+                "try again.")
     if isinstance(error, errors.NetworkError):
         return ("The server could not be reached. Check the network "
                 "connection and try again.")

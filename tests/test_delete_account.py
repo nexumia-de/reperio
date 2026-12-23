@@ -161,3 +161,14 @@ def test_an_account_the_server_does_not_know_is_not_called_deleted(
     wait_for(lambda: len(rig.alerts) == 2)
     assert "sign out" in rig.alerts[-1].get_body()
     assert rig.keyring.values and rig.client.service is rig.service
+
+
+def test_an_account_file_that_cannot_be_written_does_not_get_stuck(
+        rig, fake_fmd, monkeypatch):
+    def full(_config):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(rig.store, "save", full)
+    rig.answer("delete")
+    wait_for(lambda: isinstance(rig.page, WelcomePage))
+    wait_for(lambda: rig.service.stopped)
+    assert NAME not in fake_fmd.accounts and rig.keyring.values == {}

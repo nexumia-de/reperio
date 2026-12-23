@@ -3,6 +3,7 @@ and describe_deletion()."""
 import pytest
 
 from account_fakes import Keyring
+from phosh_toolkit.keyring import KeyringUnavailable
 from reperio.fmd import errors
 from reperio.fmd.account import InvalidUsername, NotLoggedIn
 from reperio.fmd.api import Api
@@ -91,6 +92,7 @@ def test_free_account_is_not_told_to_check_the_address():
     (errors.Locked(), "locked"),
     (errors.ServerFailure("FMD Server answered 500"), "could not do this"),
     (NotLoggedIn("Sign in again with your passphrase"), "Sign in again"),
+    (KeyringUnavailable("prompt dismissed"), "Unlock it on the main page"),
 ])
 def test_describe_deletion_names_nothing_to_enter(error, words):
     message = describe_deletion(error)

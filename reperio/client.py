@@ -5,13 +5,16 @@ setting (device/wakeup/unifiedpush/push.py) and is the handler of the
 UnifiedPush connector the application exports. While an account is set
 up it runs the commands by SMS too, when the user turned them on
 (device/sms/service.py), and checks for commands whenever the phone
-wakes from suspend (platform/sleep.py). Listeners are called on the GLib
-main loop whenever the state changes."""
+wakes from suspend (platform/sleep.py). When the keyring cannot be asked
+for the account's keys, `locked` says so and nothing runs until
+start_saved() is called again. Listeners are called on the GLib main
+loop whenever the state changes."""
 import logging
 
 from gi.repository import GLib
 
 from phosh_toolkit import tasks
+from phosh_toolkit.keyring import KeyringUnavailable
 from phosh_toolkit.settings import app_dir
 
 from reperio import APP_ID, app_id
@@ -40,7 +43,7 @@ class Client:
                  sms_store=None, sms_cls=SmsCommands,
                  sleep_cls=SleepWatch):
         self._store = store or setup_config.store()
-        self._keys = keys or KeyStore()
+        self.keys = keys or KeyStore()
         self._registry = registry
         self._state_path = state_path
         self._service_cls = service_cls
@@ -54,12 +57,26 @@ class Client:
         self.service = None
         self.push = None
         self.config = None
+        self.locked = False
+        self._reading = None    # the read in flight, start_saved()
+        self._waiting = []
         self._sms_store = sms_store
         self._sms_cls = sms_cls
         self._sms_config = None
         self._sms = None
         self._sleep_cls = sleep_cls
         self._sleep = None
+
+    @property
+    def needed(self):
+        """Whether the process has to stay alive without a window."""
+        return self.service is not None or self.locked
+
+    @property
+    def session_only(self):
+        """Whether the running account is gone after a restart, because
+        the keyring did not take its keys."""
+        return self.service is not None and self.keys.session_only()
 
     def connect(self, listener):
         self._listeners.append(listener)
@@ -79,22 +96,24 @@ class Client:
 
     # Start and stop
 
-    def read_config(self):
-        """The saved config when it is complete and its keys are in the
-        keyring, else None. Blocks (keyring)."""
+    def _read_saved(self):
+        """(the saved account or None, whether the keyring that has its
+        keys could not be asked). Blocks (keyring)."""
         config = self._store.load()
         if not config.complete:
-            return None
-        if self._keys.master_key() is None or self._keys.password_key() is None:
-            return None
-        return config
+            return None, False
+        try:
+            return (config if self.keys.available() else None), False
+        except KeyringUnavailable as error:
+            log.warning("the account's keys cannot be read: %s", error)
+            return config, True
 
     def start(self, config):
         """Run the device client for `config` (idempotent)."""
         if self.service is not None:
             return
-        self.config = config
-        account = Account(Api(config.server), config.username, self._keys)
+        self.config, self.locked = config, False
+        account = Account(Api(config.server), config.username, self.keys)
         registry = self._registry or defaults.registry(
             app_id(),
             ring_changed=self._ring_changed)
@@ -202,13 +221,39 @@ class Client:
             self.push.message(token)
 
     def start_saved(self, done=None):
-        """Read the saved account in a worker and start when there is one."""
-        def started(config, error):
-            if config is not None:
-                self.start(config)
+        """Read the saved account in a worker and start when there is
+        one; then done(config), None without an account. When the keyring
+        could not be asked, `locked` is set and nothing starts until the
+        next call. Every read of a locked keyring opens its password
+        prompt, so call this only when the user asked for it (or once at
+        start), never on a timer; calls during a read share it."""
+        if self.service is not None:
             if done:
-                done(config)
-        tasks.run(self.read_config, started)
+                GLib.idle_add(lambda: done(self.config) and False,
+                              priority=GLib.PRIORITY_DEFAULT)
+            return
+        if done:
+            self._waiting.append(done)
+        if self._reading is not None:
+            return
+        token = self._reading = object()
+        tasks.run(self._read_saved,
+                  lambda result, _error: self._saved_read(token, result))
+
+    def _saved_read(self, token, result):
+        if token is not self._reading:
+            return  # signed out meanwhile
+        self._reading = None
+        config, locked = result or (None, False)
+        if self.service is None:
+            if config is not None and not locked:
+                self.start(config)
+            else:
+                self.config, self.locked = config, locked
+                self._changed()
+        waiting, self._waiting = self._waiting, []
+        for done in waiting:
+            done(self.config)
 
     def log_out(self, done=None):
         """Stop, remove the autostart entry, forget the account here and
@@ -216,12 +261,19 @@ class Client:
         service, self.service = self.service, None
         push, self.push = self.push, None
         config, self.config = self.config, None
+        self.locked = False
+        self._reading, self._waiting = None, []
         self._stop_sms()
         sleep, self._sleep = self._sleep, None
         if sleep is not None:
             sleep.stop()
         autostart.disable(self._home)
-        self._store.save(AccountConfig())
+        try:
+            self._store.save(AccountConfig())
+        except OSError as error:
+            # Go on: without its keys the saved account is none.
+            log.warning("the account file could not be emptied: %s",
+                        type(error).__name__)
 
         def work():
             if service is not None:
@@ -232,19 +284,22 @@ class Client:
                     service.account.logout()
             elif config is not None:
                 Account(Api(config.server), config.username,
-                        self._keys).logout()
+                        self.keys).logout()
             else:
-                self._keys.clear()
+                self.keys.clear()
         tasks.run(work, lambda *_: (done and done(), self._emit()))
 
     def delete_account(self, done):
         """Delete the account on the server and then, like log_out(),
         everything here; done(error) on the main loop, error None when it
         worked. Until the server has agreed nothing changes: after an
-        error this phone can be found as before."""
+        error this phone can be found as before. While the keyring is
+        locked (`locked`) the error is KeyringUnavailable."""
         service = self.service
 
         def work():
+            if service is None:
+                raise KeyringUnavailable("no keys to sign in with")
             with service.loop.lock:
                 service.account.delete()
 

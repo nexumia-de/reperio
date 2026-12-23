@@ -1,18 +1,20 @@
 """The main window: one Adw.NavigationView with the setup pages (welcome,
 account form) or, once set up, the main page. Which one shows depends
 on the saved account (reperio.setup.config) and its keys in the keyring,
-read in a worker thread. The window action `win.preferences` opens the
+which the client reads (reperio.client); opening a window asks a locked
+keyring again. The window action `win.preferences` opens the
 preferences, where Sign Out and Delete Account are."""
+from functools import partial
+
 from gi.repository import Adw, Gio, Gtk
 
-from phosh_toolkit import tasks
 from phosh_toolkit.widgets import loading_page
 
 from reperio import APP_NAME
 from reperio.client import Client
-from reperio.fmd.keys import KeyStore
 from reperio.setup import appearance as setup_appearance
 from reperio.setup import config as setup_config
+from reperio.setup import connect
 from reperio.ui import delete_account
 from reperio.ui.account_page import AccountPage
 from reperio.ui.preferences import PreferencesDialog
@@ -27,9 +29,8 @@ class Window(Adw.ApplicationWindow):
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
         self._store = store or setup_config.store()
-        self._keys = keys or KeyStore()
         self._client = client or getattr(app, "client", None) or Client(
-            self._store, self._keys)
+            self._store, keys)
         self._appearance = appearance or setup_appearance.store()
         preferences = Gio.SimpleAction.new("preferences", None)
         preferences.connect("activate", lambda *_: self.show_preferences())
@@ -40,7 +41,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self._toasts)
         loading = Adw.NavigationPage(title=APP_NAME, child=loading_page())
         self._nav.replace([loading])
-        tasks.run(self._read_state, self._state_read)
+        self._client.start_saved(self._state_read)
 
     def _menu_button(self):
         menu = Gio.Menu()
@@ -52,12 +53,8 @@ class Window(Adw.ApplicationWindow):
 
     # State
 
-    def _read_state(self):
-        return self._client.read_config()
-
-    def _state_read(self, config, error):
+    def _state_read(self, config):
         if config is not None:
-            self._client.start(config)
             self._show_ready(config)
         else:
             self._show_welcome()
@@ -71,7 +68,10 @@ class Window(Adw.ApplicationWindow):
         self._nav.replace([welcome])
 
     def _push_account(self, hosted):
-        page = AccountPage(hosted)
+        # The client's own KeyStore: keys the keyring refuses are only in
+        # that object's memory.
+        page = AccountPage(hosted, partial(connect.connect,
+                                           keys=self._client.keys))
         page.connect("done", self._account_done)
         self._nav.push(page)
 
@@ -93,6 +93,7 @@ class Window(Adw.ApplicationWindow):
         ready = ReadyPage(config, self._menu_button(), self._client)
         ready.connect("toast", lambda _page, text: self._toasts.add_toast(
             Adw.Toast(title=text)))
+        ready.connect("no-account", lambda *_: self._show_welcome())
         self._nav.replace([ready])
 
     def show_preferences(self):
