@@ -348,7 +348,10 @@ missing apt packages, fetches phosh-toolkit at the commit the manifest
 pins into `.phosh-toolkit/`, installs `requirements*.txt` into
 `.check-venv/`, validates the metadata and runs the tests. Arguments go
 to pytest (`scripts/check.sh tests/test_wire.py`). Tests that did not run
-are listed at the end with the reason. Shared description:
+are listed at the end with the reason. Runs side by side in one checkout
+work: one at a time prepares `.phosh-toolkit/`, installs the apt packages
+and prepares `.check-venv/`, under locks on these two folders. Runs in
+two checkouts can still meet at apt's own lock. Shared description:
 [check command](../../phosh-toolkit/docs/check-command.md).
 
 | Level | What |
