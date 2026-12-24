@@ -77,18 +77,19 @@ My Device**. Top to bottom:
    phone stops being findable after a restart" with **Turn On** (writes
    the autostart entry again; on failure a toast "Could not turn on
    start at login", the reason in the log) when the entry is missing.
-2. **Headline** (`ui/hero.py`): icon, `title-1`, one `dimmed` line,
-   style classes only.
+2. **Headline** (`ui/hero.py`, shown by the toolkit's
+   [`Headline`](../../phosh-toolkit/docs/shared-connection.md#state-headline-headline)):
+   icon, `title-1`, one `dim-label` line, style classes only.
 
    | State | Icon | Heading | Line |
    |---|---|---|---|
    | connected | location, `accent` | This Phone Can Be Found | Last contact just now / 5 minutes ago / at 14:03 / on 16 Dec |
-   | starting | location, `dimmed` | Connecting… | – |
+   | starting | location, `dim-label` | Connecting… | – |
    | failing | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the server can be reached again |
    | keyring locked | warning, `warning` | This Phone Cannot Be Found Right Now | Commands arrive once the keyring is unlocked |
    | failing or locked, SMS works | location, `accent` | This Phone Can Be Found | Commands arrive only by SMS until the server is back / the keyring is unlocked |
    | no account, SMS works | location, `accent` | This Phone Can Be Found | By SMS, also without internet |
-   | no account, modem not known yet | location, `dimmed` | Connecting… | – |
+   | no account, modem not known yet | location, `dim-label` | Connecting… | – |
    | no account, no modem | warning, `warning` | This Phone Cannot Be Found Right Now | No modem that can send SMS was found |
 
    SMS works when the setting is on, a number or password is set and

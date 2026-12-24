@@ -115,6 +115,7 @@ def test_headline_follows_the_state(client):
     page = page_for(client)
     assert (page.hero.state, page.hero.title) == (hero.STARTING,
                                                   "Connecting…")
+    assert page.hero.line == ""
     client.service.last_contact = time.time()
     client.changed()
     assert page.hero.title == "This Phone Can Be Found"
