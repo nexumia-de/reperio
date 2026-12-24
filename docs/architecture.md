@@ -72,7 +72,7 @@ One job per file ([code structure](../../phosh-toolkit/docs/code-structure.md)).
 | `device/parser.py` | command line to command, arguments and PIN ([rules](fmd-commands.md#in-reperio)) |
 | `sms_runner.py` | the SMS setting and its running `SmsCommands`, for `client.py` ([below](#sms-transport)) |
 | `setup/` | `config.py`: server address and username in `account.json` (config dir), the hosted server; `saved.py`: that file together with the keys in the keyring ([below](#secrets)); `connect.py`: register or sign in, error texts; `appearance.py`: the style in `appearance.json`; `sms_config.py`: SMS commands in `sms.json`. No GTK |
-| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `keys_left.py`, the banner of both without an account; `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
+| `ui/` | setup pages (`welcome.py`, `account_page.py`); the main page `ready.py` with `hero.py` (its states, shown by the toolkit's `Headline`) and `commands_group.py` (rows; `test_button.py` Test/Stop, `silent_mode.py` the silent mode dialog); `keys_left.py`, the banner of both without an account; `preferences.py` with `sms_group.py` and `sms_dialogs.py`; `text.py` (times in words) ([design](design.md)) |
 | `controller/` | later: device list, map, send command |
 
 `fmd/` is the candidate for a shared module only if a second app
