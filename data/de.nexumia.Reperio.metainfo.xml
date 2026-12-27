@@ -31,6 +31,32 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.5.0" date="2026-12-27">
+      <description>
+        <ul>
+          <li>Delete Account in Preferences deletes your account and its data on the server, after asking first.</li>
+          <li>Commands by SMS: send “fmd locate” or “fmd ring” to reach the phone without internet, once allowed in Preferences.</li>
+          <li>By SMS, the phone also tells the state of location, Bluetooth and sound, and which networks and devices are nearby.</li>
+          <li>Commands by SMS also work without an account: choose Use SMS Only on the first page.</li>
+          <li>A running test of Locate, Ring or Flash can be stopped at once with the Stop button that replaces Test.</li>
+          <li>After an update a message leads to what is new, and What's New in the main menu lists the latest changes.</li>
+          <li>After the phone wakes from sleep, the app checks for commands at once instead of up to 5 minutes later.</li>
+          <li>The app no longer uses more memory each time you open and close a page or the preferences.</li>
+          <li>The app no longer uses more memory each time you close its window and open it again.</li>
+          <li>Locate now sends the first position it finds at once and keeps looking for up to 5 minutes to send a more accurate one.</li>
+          <li>Ring's info button can now allow Find My Device to ring while the phone is in silent mode with one tap.</li>
+          <li>The app now says when the keyring did not save the account and the phone can be found only until a restart.</li>
+          <li>“bluetooth on” now also turns on a Bluetooth adapter that was switched off on its own, not only by airplane mode.</li>
+          <li>Signing out or changing the push service while that service is not running now also ends the old registration.</li>
+          <li>With a keyboard, you can carry on right away on the page that opens after you sign in or out.</li>
+          <li>Fixed a possible crash when the app contacted the server after about a minute without a request.</li>
+          <li>When a locked keyring keeps the old account's keys after signing out, the app now says so and offers to remove them.</li>
+          <li>When the keyring stays locked after login, a notification says so and the app offers to unlock it.</li>
+          <li>Signing in again right after signing out no longer loses the new account at the next start.</li>
+          <li>Signing out while the keyring is locked now also ends the registration with the push service.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-17">
       <description>
         <ul>
