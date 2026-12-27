@@ -4,7 +4,7 @@ import os
 APP_ID = "de.nexumia.Reperio"
 APP_NAME = "Find My Device"
 REPO = "nexumia-de/reperio"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 
 
 def app_id():
