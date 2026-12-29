@@ -8,7 +8,8 @@ from gi.repository import Adw, Gtk
 
 from phosh_toolkit.widgets import weakly
 
-from reperio.device.sms.access import hash_password
+from reperio.device.sms.access import (hash_password, no_country,
+                                       trunk_zero)
 from reperio.ui.sms_dialogs import NumberDialog, PasswordDialog
 from reperio.ui.text import escape
 
@@ -18,6 +19,10 @@ NO_MODEM = "This phone has no modem that can send SMS"
 NOBODY = "Add a number or set a password, otherwise no command is accepted"
 PASSWORD_SET = "Any number can send “fmd”, the password and a command"
 PASSWORD_UNSET = "Not set, only allowed numbers can send commands"
+NUMBER = "Allowed number"
+# For numbers added up to 0.5.0, and a 0 kept in the dialog.
+NO_COUNTRY = "Does not work, the country code is missing"
+CHECK_ZERO = "Probably does not work because of the 0 after +{code}"
 NOT_SAVED = "The setting could not be saved"
 
 
@@ -76,7 +81,7 @@ class SmsGroup(Adw.PreferencesGroup):
             self.add(row)
 
     def _number_row(self, number):
-        row = Adw.ActionRow(title=escape(number), subtitle="Allowed number")
+        row = Adw.ActionRow(title=escape(number), subtitle=_number_state(number))
         remove = Gtk.Button(icon_name="user-trash-symbolic",
                             valign=Gtk.Align.CENTER, tooltip_text="Remove")
         remove.add_css_class("flat")
@@ -134,6 +139,13 @@ class SmsGroup(Adw.PreferencesGroup):
     def _edit_password(self, *_):
         PasswordDialog(bool(self._config.password),
                        self.set_password).present(self)
+
+
+def _number_state(number):
+    if no_country(number):
+        return NO_COUNTRY
+    zero = trunk_zero(number)
+    return CHECK_ZERO.format(code=zero[0]) if zero else NUMBER
 
 
 def _button_row(title, icon):

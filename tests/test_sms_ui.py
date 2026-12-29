@@ -9,7 +9,7 @@ try:
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
     from gi.repository import Adw
-    from reperio.ui import ready, sms_group
+    from reperio.ui import ready, sms_dialogs, sms_group
     from reperio.ui.sms_dialogs import NumberDialog, PasswordDialog
 except (ImportError, ValueError) as error:
     if os.environ.get("CI"):
@@ -126,6 +126,55 @@ def test_dialogs_save_only_what_can_be_used(dialog_for, wrong, right, saved):
     assert got == []
     dialog.emit("response", "save")
     assert got == [saved]
+
+
+def test_a_number_without_country_code_says_so():
+    Adw.init()
+    got = []
+    dialog = NumberDialog(got.append)
+    dialog.row.set_text("+0171 1234567")
+    assert not dialog.get_response_enabled("save")
+    assert dialog.message.get_label() == sms_dialogs.NUMBER_NO_COUNTRY
+    dialog.emit("response", "save")
+    assert got == []
+
+
+@pytest.mark.parametrize("leave_out, saved", [
+    (True, NUMBER), (False, "+4901711234567")])
+def test_the_zero_after_the_country_code_is_a_choice(leave_out, saved):
+    Adw.init()
+    got = []
+    dialog = NumberDialog(got.append)
+    assert not dialog.zero_row.get_visible()
+    dialog.row.set_text("+49 0171 1234567")
+    assert dialog.zero_row.get_visible() and dialog.zero_row.get_active()
+    assert "+49" in dialog.zero_row.get_title()
+    dialog.zero_row.set_active(leave_out)
+    assert saved in dialog.zero_row.get_subtitle()
+    assert dialog.get_response_enabled("save")
+    dialog.emit("response", "save")
+    assert got == [saved]
+
+
+@pytest.mark.parametrize("text", ["+49 171 1234567", "+39 06 12345678"])
+def test_no_question_about_a_zero_that_belongs_there(text):
+    Adw.init()
+    got = []
+    dialog = NumberDialog(got.append)
+    dialog.row.set_text("+49 0171 1234567")
+    dialog.row.set_text(text)
+    assert not dialog.zero_row.get_visible()
+    dialog.emit("response", "save")
+    assert got == [text.replace(" ", "")]
+
+
+def test_saved_numbers_that_cannot_match_say_so():
+    """Up to 0.5.0 they were added without a word."""
+    group = group_for(Client(SmsConfig(
+        True, [NUMBER, "+01711234567", "+4901711234567"])))
+    assert [row.get_subtitle() for row in group._number_rows] == [
+        "Allowed number", sms_group.NO_COUNTRY,
+        sms_group.CHECK_ZERO.format(code="49")]
 
 
 def test_password_can_be_removed_only_when_set():

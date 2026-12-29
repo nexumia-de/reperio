@@ -8,7 +8,8 @@ from reperio.device.sms import access
 from reperio.device.sms.access import (TEMPORARY_SECONDS, Access, Grant,
                                        hash_password, normalize,
                                        normalize_allowed, password_matches,
-                                       password_problem, same_number)
+                                       password_problem, same_number,
+                                       trunk_zero)
 from reperio.setup import sms_config
 
 ALLOWED = "+491711234567"
@@ -33,6 +34,36 @@ def test_normalize(text, number):
 def test_an_allowed_number_needs_its_country_code():
     assert normalize_allowed("0171 1234567") is None
     assert normalize_allowed("0049 171 1234567") == ALLOWED
+
+
+@pytest.mark.parametrize("text", [
+    "+0171 1234567", "000171 1234567", "+(0)171 1234567",
+    "00(0)171 1234567"])
+def test_no_country_code_begins_with_0(text):
+    assert normalize_allowed(text) is None
+
+
+@pytest.mark.parametrize("number, code, without", [
+    ("+4901711234567", "49", ALLOWED),
+    ("+49001711234567", "49", ALLOWED),
+    ("+709161234567", "7", "+79161234567"),        # one digit
+    ("+3580401234567", "358", "+358401234567"),    # three digits
+    ("+24106031234567", "241", "+2416031234567")])
+def test_a_trunk_zero_after_the_country_code(number, code, without):
+    assert trunk_zero(number) == (code, without)
+    # What the number typed with its zero did not do.
+    assert not same_number(number, without)
+
+
+@pytest.mark.parametrize("number", [
+    ALLOWED, "+491051234567", "+3040123456", "+2201234567", "+12025550123",
+    # Countries whose numbers begin with 0.
+    "+390612345678", "+3780549123456", "+2250123456789", "+22601234567",
+    "+2290161234567", "+242061234567", "+992001234567",
+    # Too short without it.
+    "+4900000000", "+4901234"])
+def test_no_trunk_zero(number):
+    assert trunk_zero(number) is None
 
 
 @pytest.mark.parametrize("sender, same", [
