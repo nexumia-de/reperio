@@ -23,6 +23,15 @@ _NUMBER = re.compile(r"\+?[0-9]{7,15}\Z")
 # A national number shorter than this is not compared with an
 # international one by its end.
 _MIN_NATIONAL = 9
+# Country codes of one or two digits; all others have three (ITU-T E.164).
+_SHORT_CODE = re.compile(
+    r"\+(1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58])")
+# Where numbers begin with 0 also after the country code (Italy, San
+# Marino, Ivory Coast, Burkina Faso, Benin, Congo, Tajikistan): the
+# patterns of libphonenumber 9.0.46, docs/fmd-commands.md.
+_ZERO_BELONGS = {"39", "378", "225", "226", "229", "242", "992"}
+# Hungary dials 06 within the country, all others that dial a 0 only 0.
+_HUNGARY = "36"
 # Printable ASCII without the space and the double quote, which split
 # and group the words of a command.
 _PASSWORD = re.compile(r"[!#-~]*\Z")
@@ -37,7 +46,8 @@ def normalize(number):
     the names and short codes services send from."""
     text = re.sub(r"[\s\-/.\u2010-\u2015\u2060\u202a-\u202e]", "",
                   number or "")
-    if text.startswith(("+", "00")):
+    if text.startswith(("+", "00")) and not text.startswith(
+            ("+(0)", "00(0)")):  # there the country code is missing
         text = text.replace("(0)", "", 1)
     text = text.replace("(", "").replace(")", "")
     if text.startswith("00"):
@@ -47,9 +57,33 @@ def normalize(number):
 
 def normalize_allowed(number):
     """As normalize(), but None without a country code: only that way a
-    number is the same in every network."""
+    number is the same in every network. No country code begins with 0."""
     text = normalize(number)
-    return text if text and text.startswith("+") else None
+    return (text if text and text.startswith("+") and not no_country(text)
+            else None)
+
+
+def no_country(number):
+    """Whether the normalized `number` has a 0 where its country code
+    should begin."""
+    return number.startswith("+0")
+
+
+def trunk_zero(allowed):
+    """(country code, 0, number without the 0) when the number `allowed`
+    has a 0 after its country code that is only dialed within the
+    country, such as +49 0171…: no sender given with its country code
+    matches it. The 0 is "06" in Hungary. Otherwise None."""
+    short = _SHORT_CODE.match(allowed)
+    code = short.group(1) if short else allowed[1:4]
+    rest = allowed[1 + len(code):]
+    if not rest.startswith("0") or code in _ZERO_BELONGS:
+        return None
+    zero, rest = "0", rest.lstrip("0")
+    if code == _HUNGARY and rest.startswith("6"):
+        zero, rest = "06", rest[1:]
+    without = normalize_allowed(f"+{code}{rest}")
+    return (code, zero, without) if without else None
 
 
 def same_number(allowed, sender):
