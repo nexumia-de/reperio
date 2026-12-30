@@ -156,6 +156,17 @@ def test_the_zero_after_the_country_code_is_a_choice(leave_out, saved):
     assert got == [saved]
 
 
+def test_the_06_of_hungary_is_left_out_whole():
+    Adw.init()
+    got = []
+    dialog = NumberDialog(got.append)
+    dialog.row.set_text("+36 06 20 123 4567")
+    assert "06 After +36" in dialog.zero_row.get_title()
+    assert "the 06 is" in dialog.zero_row.get_subtitle()
+    dialog.emit("response", "save")
+    assert got == ["+36201234567"]
+
+
 @pytest.mark.parametrize("text", ["+49 171 1234567", "+39 06 12345678"])
 def test_no_question_about_a_zero_that_belongs_there(text):
     Adw.init()
@@ -174,7 +185,7 @@ def test_saved_numbers_that_cannot_match_say_so():
         True, [NUMBER, "+01711234567", "+4901711234567"])))
     assert [row.get_subtitle() for row in group._number_rows] == [
         "Allowed number", sms_group.NO_COUNTRY,
-        sms_group.CHECK_ZERO.format(code="49")]
+        sms_group.CHECK_ZERO.format(code="49", zero="0")]
 
 
 def test_password_can_be_removed_only_when_set():

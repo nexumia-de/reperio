@@ -50,13 +50,20 @@ def test_no_country_code_begins_with_0(text):
     ("+3580401234567", "358", "+358401234567"),    # three digits
     ("+24106031234567", "241", "+2416031234567")])
 def test_a_trunk_zero_after_the_country_code(number, code, without):
-    assert trunk_zero(number) == (code, without)
+    assert trunk_zero(number) == (code, "0", without)
     # What the number typed with its zero did not do.
     assert not same_number(number, without)
 
 
+@pytest.mark.parametrize("number, zero", [
+    ("+3606201234567", "06"), ("+36006201234567", "06"),
+    ("+360201234567", "0")])
+def test_hungary_dials_06(number, zero):
+    assert trunk_zero(number) == ("36", zero, "+36201234567")
+
+
 @pytest.mark.parametrize("number", [
-    ALLOWED, "+491051234567", "+3040123456", "+2201234567", "+12025550123",
+    ALLOWED, "+36661234567", "+491051234567", "+3040123456", "+2201234567", "+12025550123",
     # Countries whose numbers begin with 0.
     "+390612345678", "+3780549123456", "+2250123456789", "+22601234567",
     "+2290161234567", "+242061234567", "+992001234567",

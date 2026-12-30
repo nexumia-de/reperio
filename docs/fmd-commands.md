@@ -143,7 +143,7 @@ Decided for Reperio, where it differs:
 |---|---|
 | The keyword is fixed (`fmd`) | One thing less to forget; it is no secret |
 | Allowed numbers need the country code; a domestic sender without one matches by its end (9 digits or more) | There is no libphonenumber in the GNOME runtime to complete a number |
-| A country code beginning with 0 is refused; for a 0 right after the country code the dialog offers the number without it, except for +39, +378, +225, +226, +229, +242 and +992 | No sender matches `+49 0171…`, but numbers of those countries begin with 0 themselves[^zero], so it is not dropped silently |
+| A country code beginning with 0 is refused; for a 0 right after the country code the dialog offers the number without it (for +36 without the whole 06, which Hungary dials), except for +39, +378, +225, +226, +229, +242 and +992 | No sender matches `+49 0171…`, but numbers of those countries begin with 0 themselves[^zero], so it is not dropped silently |
 | Answers to an allowed number go to the entry, not to the sender text | An answer with the location never goes to a number nobody entered |
 | Every allowed number may run every command | None destroys data; upstream has a permission per command |
 | One password, kept as a salted scrypt hash in `sms.json`; at least 6 printable ASCII characters without space or quote, and no command name | It travels in an SMS and through the parser, which would take a command name for the command |
@@ -238,7 +238,7 @@ user's API key) with the cell the modem is on
 [^picture]: `FmdPicture.kt`.
 [^downloader]: `ServerCommandDownloader.kt`: keyword is prepended to the downloaded command.
 [^sms]: `SmsTransport.kt`, `receiver/SmsReceiver.kt`, `commands/CommandHandler.kt`, `database/TempPhoneNumber.kt`, fmd-android `39b8e003`.
-[^zero]: `mobile` and `fixed_line` patterns that match a leading 0 in countries without a trunk 0 (metadata 9.0.46; read 2026-12-30).
+[^zero]: `mobile` and `fixed_line` patterns that match a leading 0 in countries without a trunk 0, and the national prefixes: only Hungary has a longer one with 0, 06 (metadata 9.0.46; read 2026-12-30).
 [^splitter]: `commands/StringSplitter.kt`, fmd-android `39b8e003`.
 [^parser]: `commands/CommandParser.kt`, fmd-android `39b8e003`.
 [^web]: fmd-server `294e4953`, `web/src/lib/api.ts`, `components/modals/SettingsModal.tsx`, `components/modals/PhotosModal.tsx`.

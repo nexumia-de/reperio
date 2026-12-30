@@ -22,7 +22,7 @@ PASSWORD_UNSET = "Not set, only allowed numbers can send commands"
 NUMBER = "Allowed number"
 # For numbers added up to 0.5.0, and a 0 kept in the dialog.
 NO_COUNTRY = "Does not work, the country code is missing"
-CHECK_ZERO = "Probably does not work because of the 0 after +{code}"
+CHECK_ZERO = "Probably does not work because of the {zero} after +{code}"
 NOT_SAVED = "The setting could not be saved"
 
 
@@ -145,7 +145,7 @@ def _number_state(number):
     if no_country(number):
         return NO_COUNTRY
     zero = trunk_zero(number)
-    return CHECK_ZERO.format(code=zero[0]) if zero else NUMBER
+    return CHECK_ZERO.format(code=zero[0], zero=zero[1]) if zero else NUMBER
 
 
 def _button_row(title, icon):

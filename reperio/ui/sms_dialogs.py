@@ -12,9 +12,9 @@ NUMBER_BODY = ("Commands from this number are accepted without a password. "
                "Enter it with its country code, such as +49\u00a0171\u00a02345678.")
 NUMBER_WRONG = "Enter the whole number, beginning with + or 00"
 NUMBER_NO_COUNTRY = "The country code is missing, none begins with 0"
-ZERO_TITLE = "Leave Out the 0 After +{code}"
-ZERO_LEFT_OUT = ("Adds {number}, as the 0 is usually only dialed within "
-                 "the country")
+ZERO_TITLE = "Leave Out the {zero} After +{code}"
+ZERO_LEFT_OUT = ("Adds {number}, as the {zero} is usually only dialed "
+                 "within the country")
 ZERO_KEPT = "Adds {number}, which probably does not work"
 PASSWORD_BODY = ("Send “fmd”, the password and a command from any phone. "
                  "That phone then needs no password for 10 minutes. The "
@@ -83,10 +83,10 @@ class NumberDialog(_EntryDialog):
         self.zero_row.set_visible(zero is not None)
         if zero is None:
             return
-        code, without = zero
-        self.zero_row.set_title(ZERO_TITLE.format(code=code))
+        code, digits, without = zero
+        self.zero_row.set_title(ZERO_TITLE.format(zero=digits, code=code))
         self.zero_row.set_subtitle(
-            ZERO_LEFT_OUT.format(number=without)
+            ZERO_LEFT_OUT.format(number=without, zero=digits)
             if self.zero_row.get_active()
             else ZERO_KEPT.format(number=number))
 
@@ -97,7 +97,7 @@ class NumberDialog(_EntryDialog):
             return None, NUMBER_NO_COUNTRY if missing else NUMBER_WRONG
         zero = trunk_zero(number)
         if zero and self.zero_row.get_active():
-            number = zero[1]
+            number = zero[-1]
         return number, ""
 
 

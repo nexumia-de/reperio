@@ -30,6 +30,8 @@ _SHORT_CODE = re.compile(
 # Marino, Ivory Coast, Burkina Faso, Benin, Congo, Tajikistan): the
 # patterns of libphonenumber 9.0.46, docs/fmd-commands.md.
 _ZERO_BELONGS = {"39", "378", "225", "226", "229", "242", "992"}
+# Hungary dials 06 within the country, all others that dial a 0 only 0.
+_HUNGARY = "36"
 # Printable ASCII without the space and the double quote, which split
 # and group the words of a command.
 _PASSWORD = re.compile(r"[!#-~]*\Z")
@@ -68,17 +70,20 @@ def no_country(number):
 
 
 def trunk_zero(allowed):
-    """(country code, number without the 0) when the number `allowed`
+    """(country code, 0, number without the 0) when the number `allowed`
     has a 0 after its country code that is only dialed within the
     country, such as +49 0171…: no sender given with its country code
-    matches it. Otherwise None."""
+    matches it. The 0 is "06" in Hungary. Otherwise None."""
     short = _SHORT_CODE.match(allowed)
     code = short.group(1) if short else allowed[1:4]
     rest = allowed[1 + len(code):]
     if not rest.startswith("0") or code in _ZERO_BELONGS:
         return None
-    without = normalize_allowed(f"+{code}{rest.lstrip('0')}")
-    return (code, without) if without else None
+    zero, rest = "0", rest.lstrip("0")
+    if code == _HUNGARY and rest.startswith("6"):
+        zero, rest = "06", rest[1:]
+    without = normalize_allowed(f"+{code}{rest}")
+    return (code, zero, without) if without else None
 
 
 def same_number(allowed, sender):

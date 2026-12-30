@@ -164,10 +164,11 @@ the first window opened later.
   button (acts at once, toast with **Undo**) and **Add Number…**. The
   dialogs (`ui/sms_dialogs.py`) enable their button only for an entry
   that can be used and say below it what is wrong. For a number with a 0
-  right after its country code a switch row **Leave Out the 0 After +49**
-  shows, on at first, with the number that will be added as subtitle. A
-  saved number that does not work because of a 0 there, or has no country
-  code, says so in its row instead of "Allowed number".
+  right after its country code a switch row **Leave Out the 0 After
+  +49** shows, on at first, with the number that will be added as
+  subtitle (for +36 it is the 06). A saved number that does not work
+  because of a 0 there, or has no country code, says so in its row
+  instead of "Allowed number".
 - **Account**: one row with an avatar icon, the username as title, the
   server as subtitle and a destructive **Sign Out** button, confirmed in
   an `AdwAlertDialog` (signing out cannot be undone here). It says, as
