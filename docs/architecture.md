@@ -4,7 +4,7 @@ title: Proposed architecture
 description: How Reperio is cut - a protocol core without GTK, a device service that runs commands, a GTK window for setup and state, later a controller - with module jobs, secrets and tests. A proposal, no code exists.
 tags: [architecture, design, modules, testing]
 status: draft
-generated: { by: claude-code/2.1.358, at: 2027-01-01T18:30:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T19:22:00Z }
 ---
 
 # Summary
@@ -482,6 +482,13 @@ What a test has to observe here:
 - PyGObject 3.56 on Python 3.14 warns of its own use of `asyncio` on every
   turn of the main loop. `pytest.ini` ignores that one warning: recording it
   stopped the frames for up to 0.65 s.
+- A segmentation fault (exit code 139) with `gtk_icon_theme_lookup_icon` at
+  the top of the C stack is a race in GTK 4.24.2, not the app or the test:
+  GTK loads icons in threads, and when such a thread drops the last
+  reference to one, the main thread can still find it in the icon cache
+  while it is being freed. Seen once in CI (aarch64) and reproduced without
+  Reperio; GTK's `main` had the same code on 2027-01-01. Run the job again.
+  Any other crash is not this one.
 
 # Order of work
 
