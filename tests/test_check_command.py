@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.git
+
 SCRIPT = Path(__file__).parent.parent / "scripts" / "check.sh"
 
 

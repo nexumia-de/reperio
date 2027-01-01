@@ -2,7 +2,7 @@
 (#113): each is opened in a shown window over a real Client with fakes,
 closed as the user does, and then nothing may hold it. Answers that come
 after that find no widgets and must not fail. What this does not show:
-the memory of a phone, the GTK of the GNOME runtime. Needs a display."""
+the memory of a phone. Needs a display."""
 import gc
 import os
 import threading
@@ -263,6 +263,9 @@ def test_the_rows_of_the_sms_group_act(rig):
 
 def test_a_new_first_page_leaves_the_focus_in_the_preferences(rig):
     dialog = rig.preferences()
+    # A dialog moves the focus to its first row itself, some frames after it
+    # is mapped; later than the test it would take it from the switch.
+    wait_for(lambda: isinstance(rig.window.get_focus(), Gtk.ListBoxRow))
     dialog.sms.switch.grab_focus()
     focus = rig.window.get_focus()
     assert focus.is_ancestor(dialog)
