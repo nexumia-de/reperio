@@ -24,8 +24,11 @@ jobs:
   flatpak:
     permissions:
       contents: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@f6b4e2d4914cda94eec267b3951dd0a341404e7a # v0.32.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@6d8db82dc3313078a6a6e1546c675c7fb68af199 # v0.33.0
     with:
       manifest: de.nexumia.Reperio.yml
       release: true
       nightly: true
+      # The suite again inside the built app (docs/architecture.md, "In the
+      # shipped runtime"); a failure fails "Flatpak OK".
+      runtime-tests: require

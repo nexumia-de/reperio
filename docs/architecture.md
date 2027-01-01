@@ -4,7 +4,7 @@ title: Proposed architecture
 description: How Reperio is cut - a protocol core without GTK, a device service that runs commands, a GTK window for setup and state, later a controller - with module jobs, secrets and tests. A proposal, no code exists.
 tags: [architecture, design, modules, testing]
 status: draft
-generated: { by: claude-code/2.1.357, at: 2026-12-23T16:10:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T18:30:00Z }
 ---
 
 # Summary
@@ -450,6 +450,32 @@ answers a fixed location, the controller downloads and decrypts it;
 the same item posted again and a command with an older time are
 deleted and not run. The controller's side exists only in
 `loop_fakes.py`, as far as that test needs it.
+
+## In the shipped runtime
+
+`scripts/check.sh` tests on Ubuntu's GTK 4.14, libadwaita 1.5 and Python
+3.12; users get the GNOME 51 runtime (GTK 4.24, libadwaita 1.10, Python
+3.14). CI therefore runs the suite a second time inside the built Flatpak,
+on x86_64 and aarch64: `runtime-tests: require` in
+`.github/workflows/ci.yml`; a failure fails *Flatpak OK*. By hand, with the
+stable app installed from a build of the same commit:
+
+```sh
+../phosh-toolkit/scripts/test-in-runtime.sh de.nexumia.Reperio
+```
+
+How it works:
+[tests in the shipped runtime](../../phosh-toolkit/docs/runtime-tests.md).
+What a test has to observe here:
+
+- The runtime has neither `docker` nor `git`. Tests with the marker
+  `server` or `git` are skipped there (`tests/conftest.py`), and only
+  there: in the job `test` they still fail when it is missing.
+- The app's own metainfo is installed and wins over the source tree's. A
+  test with release notes of its own puts them in front through
+  `XDG_DATA_DIRS` (`tests/test_whats_new.py`).
+- The nightly app (`.Devel`) fails tests that expect the stable app id;
+  CI uses the stable one.
 
 # Order of work
 

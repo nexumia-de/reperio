@@ -1,6 +1,8 @@
 """What an update brought: the toast on the first window after it, not
 used up by the start at login, and the menu entry (in a child process, as
 in test_application_bus.py; the metainfo is the test's)."""
+import os
+
 import pytest
 
 gi = pytest.importorskip("gi")
@@ -30,7 +32,6 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import GLib
 from reperio import application
-application.SOURCE_METAINFO = "METAINFO_PATH"
 class Window(application.Window):
     def add_toast(self, toast):
         print(toast.get_title(), toast.get_action_name())
@@ -67,14 +68,18 @@ TOAST = "Updated to 0.5 app.whats-new"
 
 
 @pytest.fixture
-def start(bus_address, tmp_path):  # noqa: F811
+def start(bus_address, tmp_path, monkeypatch):  # noqa: F811
     """Starts the app with these arguments; the lines it printed."""
-    metainfo = tmp_path / "metainfo.xml"
-    metainfo.write_text(METAINFO)
+    # As if installed, in front of the system's folders: an installed app's
+    # own notes, as inside the Flatpak, would win over SOURCE_METAINFO.
+    share = tmp_path / "share"
+    (share / "metainfo").mkdir(parents=True)
+    (share / "metainfo" / f"{APP_ID}.metainfo.xml").write_text(METAINFO)
+    system = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    monkeypatch.setenv("XDG_DATA_DIRS", f"{share}:{system}")
 
     def run(*args):
-        code = CHILD.replace("METAINFO_PATH", str(metainfo)).replace(
-            "ARGS", repr(list(args)))
+        code = CHILD.replace("ARGS", repr(list(args)))
         return run_child(code, bus_address, tmp_path).splitlines()
     return run
 
