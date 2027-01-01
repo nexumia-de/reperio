@@ -3,7 +3,7 @@ type: Reference
 title: Dependencies
 description: Third-party components of Reperio with version and licence, and the tools used only to make the crypto test vectors.
 tags: [dependencies, licence]
-generated: { by: claude-code/2.1.358, at: 2027-01-01T18:30:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T21:14:00Z }
 ---
 
 # Added
@@ -96,6 +96,11 @@ The manifest installs the package with the toolkit's own
 `scripts/install-lib.sh /app`, which knows its files
 ([toolkit usage](../../phosh-toolkit/docs/toolkit-usage.md#3c-shared-python-package));
 the script exists from `v0.29.0` on, so never pin an older tag.
+
+Dependabot proposes new toolkit tags for the two reusable workflows once
+a week. `.github/dependabot.yml` exempts the toolkit, and only the
+toolkit, from Dependabot's three-day wait for new releases
+([why](../../phosh-toolkit/docs/dependency-updates.md#dependabots-waiting-time)).
 
 `http` is used by `reperio/fmd/api.py` (injectable transport,
 imported late), `keyring` by `reperio/fmd/keys.py` (injectable,
