@@ -476,6 +476,12 @@ What a test has to observe here:
   `XDG_DATA_DIRS` (`tests/test_whats_new.py`).
 - The nightly app (`.Devel`) fails tests that expect the stable app id;
   CI uses the stable one.
+- libadwaita moves the focus into a dialog some frames after it is mapped.
+  A test that sets the focus in a dialog waits for that first
+  (`tests/test_closed_pages.py`); a fixed wait may pass without a frame.
+- PyGObject 3.56 on Python 3.14 warns of its own use of `asyncio` on every
+  turn of the main loop. `pytest.ini` ignores that one warning: recording it
+  stopped the frames for up to 0.65 s.
 
 # Order of work
 
